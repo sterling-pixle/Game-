@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>The Sunlit Clubhouse — Online Multiplayer & Arcade</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS for Real-Time Online Multiplayer Rooms (WebRTC) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Allow normal text selection and native iOS Safari keyboard typing inside inputs */
+        input, textarea {
+            user-select: text !important;
+            -webkit-user-select: text !important;
+            touch-action: manipulation !important;
+            font-size: 16px !important; /* Prevents iOS Safari auto-zoom & focus lock */
+        }
+
+        button {
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            min-height: -webkit-fill-available;
+            overflow: hidden;
+            background-color: #dbeafe;
+            font-family: 'Inter', sans-serif;
+            color: #1e293b;
+        }
+
+        h1, h2, h3, .display-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        #hubCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #chat-messages::-webkit-scrollbar {
+            width: 5px;
+        }
+        #chat-messages::-webkit-scrollbar-track {
+            background: rgba(241, 245, 249, 0.6);
+        }
+        #chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(217, 119, 6, 0.35);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full">
+
+    <!-- Fullscreen Clubhouse Canvas -->
+    <canvas id="hubCanvas"></canvas>
+
+    <!-- ===================================================================== -->
+    <!-- 1. WARM SUNLIT ENTRY LOBBY OVERLAY (SINGLE GLOBAL CLUBHOUSE)          -->
+    <!-- ===================================================================== -->
+    <div id="lobby-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-sky-900/40 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+        <div class="w-full max-w-md bg-amber-50/95 border-4 border-amber-200 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden my-auto">
+            <!-- Top Warm Sunburst Accent -->
+            <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-amber-400 via-orange-400 to-sky-400"></div>
+
+            <div class="text-center mb-5">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-200/80 text-amber-900 text-xs font-bold tracking-wide uppercase mb-1.5">
+                    ☀️ Global Public Hangout & Arcade
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-bold text-slate-800 tracking-tight">
+                    The Sunlit Clubhouse
+                </h1>
+                <p class="text-slate-600 text-xs sm:text-sm mt-1">
+                    One shared sunlit building for everyone — works on phones & computers!
+                </p>
+            </div>
+
+            <!-- Display Name Input (16px font-size + native touch support for iOS Safari) -->
+            <div class="mb-4">
+                <label for="player-name-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Your Name Tag
+                </label>
+                <input type="text" id="player-name-input" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. SunnySam" value="Alex"
+                    class="w-full px-4 py-2.5 rounded-2xl bg-white border-2 border-amber-200 focus:border-amber-500 focus:outline-none text-slate-800 font-semibold placeholder-slate-400 shadow-sm transition">
+            </div>
+
+            <!-- Outfit Color & Hat Pickers -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Sweater Color
+                    </label>
+                    <div id="color-picker" class="grid grid-cols-6 gap-1.5"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Hat & Accessory
+                    </label>
+                    <div id="style-picker" class="grid grid-cols-5 gap-1"></div>
+                </div>
+            </div>
+
+            <!-- Single Enter Button -->
+            <button id="enter-clubhouse-btn" type="button"
+                class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-400 to-amber-500 hover:brightness-105 active:scale-[0.99] text-white font-extrabold text-base sm:text-lg shadow-xl border-2 border-amber-200 transition cursor-pointer flex items-center justify-center gap-2">
+                <span>🏡 Enter The Sunlit Clubhouse</span>
+            </button>
+            <div class="text-center mt-2.5 text-[11px] font-semibold text-slate-500">
+                Automatically connects you to everyone in the Clubhouse
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 2. IN-GAME SUNLIT HUD OVERLAY (MOBILE & DESKTOP RESPONSIVE)           -->
+    <!-- ===================================================================== -->
+    <div id="game-hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-2 sm:p-4">
+        
+        <!-- Top Bar: Current Room, Mini-Map, Global Online Counter & Controls -->
+        <div class="flex flex-wrap items-start justify-between gap-1.5 sm:gap-2">
+            
+            <!-- Room Indicator & Mini-Map Pill -->
+            <div class="pointer-events-auto bg-white/95 border-2 border-amber-200/80 rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-md flex items-center gap-2.5">
+                <div class="grid grid-cols-3 gap-0.5 sm:gap-1 w-11 sm:w-14 h-8 sm:h-10 bg-amber-100/80 p-1 rounded-lg border border-amber-300" title="Building Layout">
+                    <div></div>
+                    <div id="map-arcade" class="rounded-sm bg-slate-300 transition-colors" title="North: Game Booth Hall"></div>
+                    <div></div>
+                    <div id="map-wardrobe" class="rounded-sm bg-slate-300 transition-colors" title="West: Wardrobe & Mirrors"></div>
+                    <div id="map-lounge" class="rounded-sm bg-amber-500 transition-colors" title="Center: Sunlit Lounge"></div>
+                    <div id="map-patio" class="rounded-sm bg-slate-300 transition-colors" title="East: Sunny Garden Patio"></div>
+                </div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-700">Current Room</div>
+                    <div id="room-title" class="display-font text-xs sm:text-base font-bold text-slate-800 leading-tight">
+                        Main Sunlit Lounge
+                    </div>
+                    <div id="room-hint" class="hidden sm:block text-[11px] text-slate-500 font-medium">
+                        Walk to any couch & press ↓ to sit
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global Clubhouse Live Status Badge -->
+            <div class="pointer-events-auto bg-white/95 border-2 border-sky-200 rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-md flex items-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-1.5">
+                    <span id="online-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <div>
+                        <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-sky-800 leading-none">Public Clubhouse</div>
+                        <div id="player-roster" class="text-xs font-extrabold text-slate-800 mt-0.5">
+                            Connecting...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Emotes, Touch Toggle & Jukebox Controls -->
+            <div class="pointer-events-auto flex items-center gap-1 sm:gap-1.5 bg-white/95 border-2 border-amber-200/80 rounded-2xl p-1.5 sm:p-2 shadow-md">
+                <button type="button" onclick="triggerEmote(1)" title="Wave (Key 1)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-xs font-bold text-slate-700 transition cursor-pointer">
+                    👋
+                </button>
+                <button type="button" onclick="triggerEmote(2)" title="Happy Dance (Key 2)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-xs font-bold text-slate-700 transition cursor-pointer">
+                    💃
+                </button>
+                <button type="button" onclick="triggerEmote(3)" title="Confetti Pop (Key 3)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-xs font-bold text-slate-700 transition cursor-pointer">
+                    🎉
+                </button>
+                <button type="button" onclick="triggerEmote(4)" title="Laugh (Key 4)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-200 text-xs font-bold text-slate-700 transition cursor-pointer">
+                    😄
+                </button>
+                <div class="h-5 w-[1px] bg-amber-200 mx-0.5"></div>
+                <button type="button" id="jukebox-hud-btn" onclick="toggleJukebox()" class="px-2.5 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 active:bg-sky-300 border border-sky-300 text-[11px] sm:text-xs font-bold text-sky-900 transition cursor-pointer">
+                    🎶 <span class="hidden sm:inline">Jukebox: </span>OFF
+                </button>
+                <button type="button" id="toggle-touch-btn" onclick="toggleTouchPadVisibility()" title="Toggle On-Screen Phone Controls" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-700 transition cursor-pointer">
+                    📱
+                </button>
+            </div>
+        </div>
+
+        <!-- Center-Bottom Contextual Action Prompt -->
+        <div id="interact-prompt" class="hidden self-center pointer-events-auto mb-1">
+            <button type="button" onclick="handleInteract()" class="px-4 sm:px-5 py-2 sm:py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs sm:text-sm shadow-xl border-2 border-white flex items-center gap-2 transition transform hover:scale-105 cursor-pointer">
+                <span id="interact-key-badge" class="px-2 py-0.5 rounded bg-slate-900 text-amber-300 mono-font text-xs">E</span>
+                <span id="interact-label">Interact</span>
+            </button>
+        </div>
+
+        <!-- Bottom Row: Collapsible Chat Box & Virtual Phone Thumbstick / Action Pad -->
+        <div class="flex items-end justify-between gap-2 sm:gap-4 w-full">
+            
+            <!-- Left Side: Virtual Analog Thumbstick (Mobile/Touch) + Collapsible Chat -->
+            <div class="flex flex-col items-start gap-2 pointer-events-none">
+                <!-- Collapsible Chat Drawer -->
+                <div id="chat-drawer" class="pointer-events-auto w-64 sm:w-80 bg-white/95 border-2 border-amber-200/80 rounded-2xl p-2 sm:p-3 shadow-lg transition-all">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800">💬 Clubhouse Chat</span>
+                        <button type="button" id="chat-collapse-btn" onclick="toggleChatDrawer()" class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 cursor-pointer">
+                            Hide
+                        </button>
+                    </div>
+                    <div id="chat-body">
+                        <div id="chat-messages" class="h-16 sm:h-24 overflow-y-auto text-xs space-y-1 mb-1.5 pr-1 text-slate-700">
+                            <div class="text-amber-800 font-semibold">☀️ Welcome to The Sunlit Clubhouse! Walk around, sit on couches, change outfits, or explore the Game Booths!</div>
+                        </div>
+                        <form id="chat-form" class="flex gap-1.5">
+                            <input type="text" id="chat-input" maxlength="60" autocomplete="off" placeholder="Say hi..."
+                                class="flex-1 bg-amber-50/90 border border-amber-300 focus:border-amber-500 focus:outline-none rounded-xl px-2.5 py-1 text-slate-800 placeholder-slate-400">
+                            <button type="submit" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                                Send
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Virtual Analog Stick (Shown automatically on touch/phone screens) -->
+                <div id="mobile-stick-zone" class="hidden pointer-events-auto relative w-28 h-28 rounded-full bg-white/75 border-2 border-amber-400 shadow-lg flex items-center justify-center" style="touch-action: none;">
+                    <div class="text-[9px] font-bold uppercase text-amber-900/60 pointer-events-none select-none">MOVE</div>
+                    <div id="mobile-stick-knob" class="absolute w-12 h-12 rounded-full bg-gradient-to-b from-amber-400 to-amber-500 border-2 border-white shadow-md pointer-events-none"></div>
+                </div>
+            </div>
+
+            <!-- Right Side: Mobile Interact & Quick Sit Pad -->
+            <div id="mobile-action-zone" class="hidden pointer-events-auto flex flex-col items-end gap-2" style="touch-action: none;">
+                <button type="button" id="mobile-sit-btn" class="px-3.5 py-2.5 rounded-2xl bg-white/95 active:bg-amber-200 border-2 border-amber-300 text-slate-800 font-bold text-xs shadow-md">
+                    🛋️ Sit / Stand
+                </button>
+                <button type="button" id="mobile-interact-btn" class="w-20 h-20 rounded-full bg-amber-400 active:scale-95 border-4 border-white shadow-xl flex flex-col items-center justify-center text-slate-900 font-extrabold">
+                    <span class="text-lg leading-none">🕹️</span>
+                    <span class="text-[11px] uppercase tracking-wider mt-0.5">PLAY / E</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. MODULAR GAME BOOTH MODAL                                           -->
+    <!-- ===================================================================== -->
+    <div id="arcade-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-1.5 sm:p-4">
+        <div class="w-full max-w-6xl bg-slate-900 border-4 border-amber-400 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col h-full sm:h-[92vh]">
+            
+            <!-- Booth Modal Header -->
+            <div class="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-amber-50 border-b-2 border-amber-300 shrink-0">
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <span id="modal-stand-icon" class="text-xl sm:text-2xl shrink-0">🧟</span>
+                    <div class="truncate">
+                        <h2 id="modal-stand-title" class="display-font text-sm sm:text-xl font-bold text-slate-800 leading-none truncate">
+                            DEADZONE DUO
+                        </h2>
+                        <span id="modal-stand-subtitle" class="text-[11px] sm:text-xs text-amber-800 font-semibold truncate block">
+                            Booth #1 — 2-Player Co-op Zombie Survival
+                        </span>
+                    </div>
+                </div>
+                <button type="button" id="close-arcade-modal"
+                    class="px-3 sm:px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm shadow transition cursor-pointer shrink-0">
+                    ✕ Exit Booth
+                </button>
+            </div>
+
+            <!-- MODULAR MINI-GAME CONTAINER (#minigame-container) -->
+            <div id="minigame-container" class="relative flex-1 w-full h-full bg-[#090b0e] flex flex-col items-center justify-center overflow-hidden">
+                <div id="minigame-placeholder" class="max-w-md flex flex-col items-center p-6 text-center bg-amber-50 rounded-3xl m-4 border-2 border-amber-300">
+                    <div class="w-20 h-20 rounded-3xl bg-amber-100 border-2 border-dashed border-amber-400 flex items-center justify-center text-4xl mb-4">
+                        🕹️
+                    </div>
+                    <h3 id="placeholder-heading" class="display-font text-2xl font-bold text-slate-800 mb-2">
+                        Ready for Mini-Game Cartridge
+                    </h3>
+                    <p class="text-slate-600 text-sm mb-5 leading-relaxed">
+                        This booth is wired and ready! Whenever you share another mini-game, it will mount cleanly inside <code class="text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded font-semibold">#minigame-container</code> so you can play it right here with friends.
+                    </p>
+                    <div class="w-full bg-slate-900 text-slate-200 rounded-2xl p-4 text-left mono-font text-xs space-y-1 shadow-inner">
+                        <div class="text-slate-400">// Modular Hook Ready:</div>
+                        <div><span class="text-sky-400">window</span>.ArcadeHub.mountGame(<span id="debug-slot-num" class="text-amber-300">1</span>, gameModule);</div>
+                        <div><span class="text-slate-400">status:</span> <span class="text-emerald-400">"EMPTY_CARTRIDGE_SLOT"</span></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN CLUBHOUSE & MULTIPLAYER BRIDGE APPLICATION SCRIPT                -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * ====================================================================
+         * SAFARI / OLDER IOS WEBKIT POLYFILLS (iPhone 7 Compatibility)
+         * ====================================================================
+         */
+        if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii) {
+                var r = 0;
+                if (typeof radii === 'number') {
+                    r = radii;
+                } else if (Array.isArray(radii) && radii.length > 0) {
+                    r = radii[0];
+                }
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                if (r < 0) r = 0;
+                this.beginPath();
+                this.moveTo(x + r, y);
+                this.arcTo(x + w, y, x + w, y + h, r);
+                this.arcTo(x + w, y + h, x, y + h, r);
+                this.arcTo(x, y + h, x, y, r);
+                this.arcTo(x, y, x + w, y, r);
+                this.closePath();
+                return this;
+            };
+        }
+
+        /**
+         * ====================================================================
+         * MODULAR ARCADE HUB API & GAME BOOTHS
+         * ====================================================================
+         */
+        const GAME_BOOTHS = [
+            {
+                id: 'booth_1',
+                slotIndex: 0,
+                title: 'DEADZONE DUO',
+                subtitle: 'Booth #1 — Private Local & Online 2-Player Co-op Survival',
+                awningMain: '#ef4444',
+                awningStripe: '#fef3c7',
+                woodTrim: '#92400e',
+                icon: '🧟',
+                badgeText: 'PLAYABLE',
+                x: 170,
+                y: 205,
+                width: 175,
+                height: 110,
+                mountedContent: function (wrapper) {
+                    const iframe = document.createElement('iframe');
+                    iframe.id = 'deadzone-iframe';
+                    iframe.src = 'games/deadzone-duo.html';
+                    iframe.className = 'w-full h-full border-0';
+                    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+                    wrapper.appendChild(iframe);
+                    setTimeout(function () { iframe.focus(); }, 60);
+                },
+                unmountFn: function () {
+                    notifyDeadzoneLeft();
+                }
+            },
+            {
+                id: 'booth_2',
+                slotIndex: 1,
+                title: 'Game Booth #2',
+                subtitle: 'Ready for Mini-Game Cartridge #2',
+                awningMain: '#0284c7',
+                awningStripe: '#fef3c7',
+                woodTrim: '#92400e',
+                icon: '🕹️',
+                x: 517,
+                y: 205,
+                width: 165,
+                height: 105,
+                mountedContent: null,
+                unmountFn: null
+            },
+            {
+                id: 'booth_3',
+                slotIndex: 2,
+                title: 'Game Booth #3',
+                subtitle: 'Ready for Mini-Game Cartridge #3',
+                awningMain: '#f59e0b',
+                awningStripe: '#fef3c7',
+                woodTrim: '#92400e',
+                icon: '🏆',
+                x: 865,
+                y: 205,
+                width: 165,
+                height: 105,
+                mountedContent: null,
+                unmountFn: null
+            },
+            {
+                id: 'booth_4',
+                slotIndex: 3,
+                title: 'Game Booth #4',
+                subtitle: 'Ready for Mini-Game Cartridge #4',
+                awningMain: '#10b981',
+                awningStripe: '#fef3c7',
+                woodTrim: '#92400e',
+                icon: '🎲',
+                x: 320,
+                y: 465,
+                width: 165,
+                height: 105,
+                mountedContent: null,
+                unmountFn: null
+            },
+            {
+                id: 'booth_5',
+                slotIndex: 4,
+                title: 'Game Booth #5',
+                subtitle: 'Ready for Mini-Game Cartridge #5',
+                awningMain: '#8b5cf6',
+                awningStripe: '#fef3c7',
+                woodTrim: '#92400e',
+                icon: '🚀',
+                x: 715,
+                y: 465,
+                width: 165,
+                height: 105,
+                mountedContent: null,
+                unmountFn: null
+            }
+        ];
+
+        window.ArcadeHub = {
+            mountGame: function (slotIndex, htmlOrFn, customTitle) {
+                const booth = GAME_BOOTHS[slotIndex];
+                if (!booth) return;
+                if (customTitle) booth.title = customTitle;
+                booth.mountedContent = htmlOrFn;
+            },
+            unmountGame: function () {
+                const container = document.getElementById('minigame-container');
+                const placeholder = document.getElementById('minigame-placeholder');
+                if (state.activeBooth && typeof state.activeBooth.unmountFn === 'function') {
+                    state.activeBooth.unmountFn(container);
+                }
+                const dynamicSlot = document.getElementById('mounted-game-wrapper');
+                if (dynamicSlot) dynamicSlot.remove();
+                placeholder.classList.remove('hidden');
+            }
+        };
+
+        // ====================================================================
+        // SINGLE GLOBAL PUBLIC CLUBHOUSE MESH (PEERJS — NO ROOM CODES NEEDED)
+        // ====================================================================
+        const GLOBAL_CLUBHOUSE_ANCHOR_ID = 'sunlit-clubhouse-global-main-hub-v1';
+
+        const net = {
+            peer: null,
+            myId: '',
+            isAnchor: false,
+            connections: new Map(),
+            remotePlayers: new Map(),
+            // Map of lobbyId -> { lobbyId, hostId, hostName, hostColor, guestId, guestName, guestColor, status }
+            dzLobbies: new Map(),
+            lastSyncSent: 0
+        };
+
+        function getLocalDzPeerId() {
+            return net.myId || 'local-solo-player';
+        }
+
+        function broadcastDzLobbiesToClubhouse() {
+            const list = Array.from(net.dzLobbies.values());
+            broadcastToClubhouse({
+                type: 'dz_lobbies_sync',
+                lobbies: list
+            });
+            pushDzLobbiesToIframe();
+        }
+
+        function pushDzLobbiesToIframe() {
+            const iframe = document.getElementById('deadzone-iframe');
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage({
+                    type: 'dz_context_and_lobbies',
+                    player: {
+                        id: getLocalDzPeerId(),
+                        name: state.player.name,
+                        color: state.player.color ? state.player.color.hex : '#38bdf8'
+                    },
+                    onlineCount: 1 + net.remotePlayers.size,
+                    isConnected: !!(net.peer && !net.peer.disconnected),
+                    lobbies: Array.from(net.dzLobbies.values())
+                }, '*');
+            }
+        }
+
+        function notifyDeadzoneLeft() {
+            const myDzId = getLocalDzPeerId();
+            let changed = false;
+            net.dzLobbies.forEach(function (lobby, lobbyId) {
+                if (lobby.hostId === myDzId) {
+                    net.dzLobbies.delete(lobbyId);
+                    changed = true;
+                } else if (lobby.guestId === myDzId) {
+                    lobby.guestId = null;
+                    lobby.guestName = null;
+                    lobby.guestColor = null;
+                    lobby.status = 'open';
+                    sendToSpecificPeer(lobby.hostId, {
+                        type: 'dz_net_relay',
+                        payload: { type: 'guest_left', lobbyId: lobbyId, guestId: myDzId }
+                    });
+                    changed = true;
+                }
+            });
+            if (changed) {
+                broadcastDzLobbiesToClubhouse();
+            }
+        }
+
+        function connectToGlobalSunlitClubhouse() {
+            updateOnlineHUD('Connecting...');
+            if (typeof Peer === 'undefined') {
+                updateOnlineHUD('1 in Clubhouse (Solo)');
+                return;
+            }
+            try {
+                const anchorPeer = new Peer(GLOBAL_CLUBHOUSE_ANCHOR_ID);
+
+                anchorPeer.on('open', function (id) {
+                    net.peer = anchorPeer;
+                    net.myId = id;
+                    net.isAnchor = true;
+                    updateOnlineHUD();
+                    pushDzLobbiesToIframe();
+                    addChatMessage('Clubhouse', 'Connected to the Global Sunlit Clubhouse!', 'text-emerald-700');
+                });
+
+                anchorPeer.on('connection', function (conn) {
+                    registerPeerConnection(conn);
+                });
+
+                anchorPeer.on('error', function (err) {
+                    if (err && err.type === 'unavailable-id') {
+                        joinExistingGlobalClubhouse();
+                    } else {
+                        updateOnlineHUD('1 in Clubhouse (Solo)');
+                    }
+                });
+            } catch (e) {
+                updateOnlineHUD('1 in Clubhouse (Solo)');
+            }
+        }
+
+        function joinExistingGlobalClubhouse() {
+            const clientPeer = new Peer();
+            clientPeer.on('open', function (id) {
+                net.peer = clientPeer;
+                net.myId = id;
+                net.isAnchor = false;
+
+                const connToAnchor = clientPeer.connect(GLOBAL_CLUBHOUSE_ANCHOR_ID, { reliable: true });
+                registerPeerConnection(connToAnchor);
+            });
+
+            clientPeer.on('connection', function (conn) {
+                registerPeerConnection(conn);
+            });
+
+            clientPeer.on('error', function () {
+                updateOnlineHUD('1 in Clubhouse (Solo)');
+            });
+        }
+
+        function registerPeerConnection(conn) {
+            conn.on('open', function () {
+                net.connections.set(conn.peer, conn);
+                updateOnlineHUD();
+                pushDzLobbiesToIframe();
+
+                conn.send({
+                    type: 'player_sync',
+                    senderId: net.myId,
+                    room: state.currentRoom,
+                    player: serializeLocalPlayer()
+                });
+
+                // Share any open Deadzone Duo lobbies we know about
+                if (net.dzLobbies.size > 0) {
+                    conn.send({
+                        type: 'dz_lobbies_sync',
+                        senderId: net.myId,
+                        lobbies: Array.from(net.dzLobbies.values())
+                    });
+                }
+
+                if (net.isAnchor) {
+                    const peerList = Array.from(net.connections.keys()).filter(function (pid) { return pid !== conn.peer; });
+                    if (peerList.length > 0) {
+                        conn.send({ type: 'peer_roster', peers: peerList });
+                    }
+                }
+            });
+
+            conn.on('data', function (data) {
+                if (!data || typeof data !== 'object') return;
+                const senderId = data.senderId || conn.peer;
+
+                if (data.type === 'peer_roster' && Array.isArray(data.peers)) {
+                    data.peers.forEach(function (pid) {
+                        if (pid !== net.myId && !net.connections.has(pid) && net.peer) {
+                            const directConn = net.peer.connect(pid, { reliable: true });
+                            registerPeerConnection(directConn);
+                        }
+                    });
+                } else if (data.type === 'player_sync') {
+                    const isNew = !net.remotePlayers.has(senderId);
+                    const existing = net.remotePlayers.get(senderId) || { radius: 21 };
+                    Object.assign(existing, data.player, { id: senderId, room: data.room });
+                    net.remotePlayers.set(senderId, existing);
+                    if (isNew) {
+                        updateOnlineHUD();
+                        pushDzLobbiesToIframe();
+                        addChatMessage('Clubhouse', existing.name + ' walked into the Clubhouse!', 'text-sky-700');
+                    }
+                } else if (data.type === 'emote_sync') {
+                    const rp = net.remotePlayers.get(senderId);
+                    if (rp) {
+                        rp.danceTimer = data.danceTimer || 0;
+                        rp.waveTimer = data.waveTimer || 0;
+                        rp.emojiBubble = data.emojiBubble || null;
+                        rp.emojiTimer = data.emojiTimer || 0;
+                    }
+                } else if (data.type === 'chat') {
+                    addChatMessage(data.sender, data.text, 'text-sky-900');
+                    const rp = net.remotePlayers.get(senderId);
+                    if (rp) {
+                        rp.chatBubble = data.text;
+                        rp.chatTimer = 4.5;
+                    }
+                } else if (data.type === 'ball_sync') {
+                    Object.assign(state.beachBall, data.ball);
+                } else if (data.type === 'jukebox_sync') {
+                    const btn = document.getElementById('jukebox-hud-btn');
+                    btn.innerHTML = data.trackName ? ('🎶 ' + escapeHTML(data.trackName)) : '🎶 <span class="hidden sm:inline">Jukebox: </span>OFF';
+                } else if (data.type === 'dz_lobbies_sync' && Array.isArray(data.lobbies)) {
+                    // Merge remote lobbies owned by senderId
+                    net.dzLobbies.forEach(function (val, key) {
+                        if (val.hostId === senderId) {
+                            net.dzLobbies.delete(key);
+                        }
+                    });
+                    data.lobbies.forEach(function (l) {
+                        if (l && l.lobbyId) {
+                            net.dzLobbies.set(l.lobbyId, l);
+                        }
+                    });
+                    pushDzLobbiesToIframe();
+                } else if (data.type === 'dz_lobby_remove' && data.lobbyId) {
+                    net.dzLobbies.delete(data.lobbyId);
+                    pushDzLobbiesToIframe();
+                } else if (data.type === 'dz_net_relay' && data.payload) {
+                    // Forward direct Deadzone Duo match/lobby packet to local iframe
+                    const iframe = document.getElementById('deadzone-iframe');
+                    if (iframe && iframe.contentWindow) {
+                        iframe.contentWindow.postMessage({
+                            type: 'dz_net_packet',
+                            fromId: senderId,
+                            payload: data.payload
+                        }, '*');
+                    }
+                }
+            });
+
+            conn.on('close', function () {
+                const departed = net.remotePlayers.get(conn.peer);
+                if (departed) {
+                    addChatMessage('Clubhouse', departed.name + ' left the Clubhouse.', 'text-slate-500');
+                }
+                net.connections.delete(conn.peer);
+                net.remotePlayers.delete(conn.peer);
+
+                // Clean up any Deadzone Duo lobbies associated with the disconnected peer
+                let lobbiesChanged = false;
+                net.dzLobbies.forEach(function (lobby, lobbyId) {
+                    if (lobby.hostId === conn.peer) {
+                        net.dzLobbies.delete(lobbyId);
+                        lobbiesChanged = true;
+                    } else if (lobby.guestId === conn.peer) {
+                        lobby.guestId = null;
+                        lobby.guestName = null;
+                        lobby.guestColor = null;
+                        lobby.status = 'open';
+                        lobbiesChanged = true;
+                    }
+                });
+                if (lobbiesChanged) {
+                    pushDzLobbiesToIframe();
+                }
+
+                // Notify local Deadzone Duo iframe in case it was playing with this peer
+                const iframe = document.getElementById('deadzone-iframe');
+                if (iframe && iframe.contentWindow) {
+                    iframe.contentWindow.postMessage({
+                        type: 'dz_peer_disconnected',
+                        peerId: conn.peer
+                    }, '*');
+                }
+
+                updateOnlineHUD();
+                pushDzLobbiesToIframe();
+            });
+        }
+
+        function broadcastToClubhouse(payload) {
+            payload.senderId = net.myId;
+            net.connections.forEach(function (conn) {
+                if (conn && conn.open) conn.send(payload);
+            });
+        }
+
+        function sendToSpecificPeer(targetPeerId, payload) {
+            payload.senderId = net.myId;
+            const conn = net.connections.get(targetPeerId);
+            if (conn && conn.open) {
+                conn.send(payload);
+            } else {
+                broadcastToClubhouse(payload);
+            }
+        }
+
+        function serializeLocalPlayer() {
+            const p = state.player;
+            return {
+                name: p.name,
+                x: Math.round(p.x),
+                y: Math.round(p.y),
+                color: p.color,
+                hat: p.hat,
+                facingX: p.facingX,
+                facingY: p.facingY,
+                walkCycle: Number(p.walkCycle.toFixed(2)),
+                isSitting: p.isSitting,
+                danceTimer: p.danceTimer,
+                waveTimer: p.waveTimer,
+                emojiBubble: p.emojiBubble,
+                emojiTimer: p.emojiTimer,
+                chatBubble: p.chatBubble,
+                chatTimer: p.chatTimer
+            };
+        }
+
+        function updateOnlineHUD(customText) {
+            const dot = document.getElementById('online-dot');
+            const rosterEl = document.getElementById('player-roster');
+            if (customText) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                rosterEl.textContent = customText;
+                return;
+            }
+            if (net.peer && !net.peer.disconnected) {
+                const totalOnline = 1 + net.remotePlayers.size;
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+                rosterEl.textContent = totalOnline + ' Online in Clubhouse';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+                rosterEl.textContent = '1 in Clubhouse (Solo)';
+            }
+        }
+
+        // ====================================================================
+        // BRIDGE BETWEEN DEADZONE DUO IFRAME AND CLUBHOUSE PEERJS NETWORK
+        // ====================================================================
+        window.addEventListener('message', function (e) {
+            const msg = e.data;
+            if (!msg || typeof msg !== 'object') return;
+
+            if (msg.type === 'dz_iframe_ready') {
+                pushDzLobbiesToIframe();
+            } else if (msg.type === 'dz_upsert_lobby' && msg.lobby) {
+                const lobby = msg.lobby;
+                lobby.hostId = getLocalDzPeerId();
+                lobby.hostName = state.player.name;
+                lobby.hostColor = state.player.color ? state.player.color.hex : '#38bdf8';
+                net.dzLobbies.set(lobby.lobbyId, lobby);
+                broadcastDzLobbiesToClubhouse();
+                if (msg.announce) {
+                    addChatMessage('Booth #1', state.player.name + ' opened a public lobby in DEADZONE DUO!', 'text-sky-800');
+                }
+            } else if (msg.type === 'dz_remove_lobby' && msg.lobbyId) {
+                net.dzLobbies.delete(msg.lobbyId);
+                broadcastToClubhouse({ type: 'dz_lobby_remove', lobbyId: msg.lobbyId });
+                pushDzLobbiesToIframe();
+            } else if (msg.type === 'dz_send_to_peer' && msg.targetId && msg.payload) {
+                sendToSpecificPeer(msg.targetId, {
+                    type: 'dz_net_relay',
+                    payload: msg.payload
+                });
+            } else if (msg.type === 'dz_request_close') {
+                closeGameBoothModal();
+            }
+        });
+
+        function launchMountedGameInModal(booth) {
+            const container = document.getElementById('minigame-container');
+            const placeholder = document.getElementById('minigame-placeholder');
+            container.classList.remove('hidden');
+
+            const oldWrapper = document.getElementById('mounted-game-wrapper');
+            if (oldWrapper) oldWrapper.remove();
+
+            if (booth.mountedContent) {
+                placeholder.classList.add('hidden');
+                const wrapper = document.createElement('div');
+                wrapper.id = 'mounted-game-wrapper';
+                wrapper.className = 'w-full h-full flex items-center justify-center';
+                container.appendChild(wrapper);
+                booth.mountedContent(wrapper);
+            } else {
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        // ====================================================================
+        // WARM ACOUSTIC / PIANO JUKEBOX & SOUND ENGINE
+        // ====================================================================
+        class ClubhouseAudio {
+            constructor() {
+                this.ctx = null;
+                this.playing = false;
+                this.timer = null;
+                this.step = 0;
+                this.trackIndex = 0;
+                this.tracks = [
+                    { name: 'Sunny Morning Piano', notes: [261.63, 329.63, 392.00, 523.25, 493.88, 392.00, 329.63, 293.66] },
+                    { name: 'Breezy Patio Waltz', notes: [349.23, 440.00, 523.25, 440.00, 329.63, 392.00, 493.88, 392.00] },
+                    { name: 'Cozy Acoustic Strum', notes: [196.00, 246.94, 293.66, 392.00, 369.99, 293.66, 246.94, 220.00] }
+                ];
+            }
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+                } catch (e) {}
+            }
+            playDoorSlide(opening) {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = 'sine'; const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(opening ? 220 : 340, now);
+                osc.frequency.exponentialRampToValueAtTime(opening ? 360 : 190, now + 0.18);
+                gain.gain.setValueAtTime(0.06, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.21);
+            }
+            playSitPop() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = 'triangle'; const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(460, now + 0.1);
+                gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.13);
+            }
+            playBallBounce() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = 'sine'; const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.13);
+            }
+            playEmoteChime() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = 'triangle'; const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.08); osc.frequency.setValueAtTime(783.99, now + 0.16);
+                gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.3);
+            }
+            toggleJukebox() {
+                this.init();
+                if (!this.playing) {
+                    this.playing = true; this.startLoop();
+                } else {
+                    this.trackIndex++;
+                    if (this.trackIndex >= this.tracks.length) {
+                        this.trackIndex = 0; this.playing = false; clearInterval(this.timer);
+                    }
+                }
+                return this.playing ? this.tracks[this.trackIndex] : null;
+            }
+            startLoop() {
+                clearInterval(this.timer);
+                const self = this;
+                this.timer = setInterval(function () {
+                    if (!self.playing || !self.ctx) return;
+                    const track = self.tracks[self.trackIndex];
+                    const freq = track.notes[self.step % track.notes.length];
+                    self.step++;
+                    const osc = self.ctx.createOscillator(), gain = self.ctx.createGain();
+                    osc.type = 'sine'; const now = self.ctx.currentTime;
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.045, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.connect(gain); gain.connect(self.ctx.destination); osc.start(now); osc.stop(now + 0.46);
+                }, 460);
+            }
+        }
+        const audio = new ClubhouseAudio();
+
+        // ====================================================================
+        // WORLD CONSTANTS, MOBILE CONTROLS & CHARACTER STATE
+        // ====================================================================
+        const canvas = document.getElementById('hubCanvas');
+        const ctx = canvas.getContext('2d');
+        const WORLD_W = 1200;
+        const WORLD_H = 800;
+
+        const OUTFIT_COLORS = [
+            { name: 'Sky Blue', hex: '#38bdf8', dark: '#0284c7' },
+            { name: 'Coral Red', hex: '#fb7185', dark: '#e11d48' },
+            { name: 'Sunflower', hex: '#fbbf24', dark: '#d97706' },
+            { name: 'Sage Mint', hex: '#34d399', dark: '#059669' },
+            { name: 'Lavender', hex: '#a78bfa', dark: '#7c3aed' },
+            { name: 'Peach', hex: '#fb923c', dark: '#ea580c' }
+        ];
+
+        const HAT_STYLES = [
+            { id: 'none', label: '💇 Hair' },
+            { id: 'cap', label: '🧢 Cap' },
+            { id: 'sunhat', label: '👒 Sun Hat' },
+            { id: 'crown', label: '👑 Crown' },
+            { id: 'headphones', label: '🎧 Audio' }
+        ];
+
+        const state = {
+            started: false,
+            modalOpen: false,
+            activeBooth: null,
+            currentRoom: 'lounge',
+            doorProgress: { north: 0, south: 0, west: 0, east: 0 },
+            doorWasOpen: { north: false, south: false, west: false, east: false },
+            time: 0,
+            player: {
+                name: 'Alex', x: 600, y: 485, radius: 21, speed: 265,
+                color: OUTFIT_COLORS[0], hat: 'none',
+                facingX: 0, facingY: 1, walkCycle: 0,
+                isSitting: false, sittingOn: null, sitCooldown: 0,
+                danceTimer: 0, waveTimer: 0, emojiBubble: null, emojiTimer: 0,
+                chatBubble: null, chatTimer: 0
+            },
+            beachBall: { x: 560, y: 615, vx: 0, vy: 0, radius: 19, rotation: 0 },
+            petDog: { x: 780, y: 260, vx: 42, vy: 20, tailWag: 0, facing: 1 },
+            particles: [],
+            keys: {},
+            stick: { x: 0, y: 0 },
+            touchControlsVisible: false,
+            chatCollapsed: false,
+            nearbyAction: null,
+            lastPedestalTriggered: null
+        };
+
+        const LOUNGE_FURNITURE = [
+            { id: 'lounge_sofa_north', type: 'sofa_horizontal', facing: 'south', x: 195, y: 245, w: 230, h: 76, fabric: '#e07a5f', cushion: '#f2cc8f', seatY: 288 },
+            { id: 'lounge_sofa_south', type: 'sofa_horizontal', facing: 'north', x: 195, y: 525, w: 230, h: 76, fabric: '#e07a5f', cushion: '#f2cc8f', seatY: 556 },
+            { id: 'lounge_coffee_table', type: 'coffee_table', x: 235, y: 375, w: 150, h: 95 },
+            { id: 'lounge_armchair_east', type: 'armchair', facing: 'west', x: 885, y: 440, w: 84, h: 92, fabric: '#3d5a80', cushion: '#98c1d9', seatX: 918, seatY: 486 },
+            { id: 'lounge_jukebox', type: 'jukebox', x: 945, y: 165, w: 92, h: 95 },
+            { id: 'lounge_bookshelf', type: 'bookshelf', x: 740, y: 112, w: 155, h: 52 },
+            { id: 'plant_nw', type: 'plant', x: 115, y: 135, w: 56, h: 56 },
+            { id: 'plant_sw', type: 'plant', x: 115, y: 635, w: 56, h: 56 },
+            { id: 'plant_se', type: 'plant', x: 1025, y: 635, w: 56, h: 56 }
+        ];
+
+        const PATIO_FURNITURE = [
+            { id: 'patio_lounger_1', type: 'lounger', facing: 'south', x: 260, y: 195, w: 88, h: 135, fabric: '#38bdf8', seatY: 265 },
+            { id: 'patio_lounger_2', type: 'lounger', facing: 'south', x: 390, y: 195, w: 88, h: 135, fabric: '#fb923c', seatY: 265 },
+            { id: 'patio_picnic', type: 'picnic_table', x: 745, y: 445, w: 210, h: 130 },
+            { id: 'patio_fountain', type: 'fountain', x: 760, y: 185, w: 160, h: 160 },
+            { id: 'planter_1', type: 'flowerbox', x: 240, y: 615, w: 190, h: 48 },
+            { id: 'planter_2', type: 'flowerbox', x: 980, y: 145, w: 52, h: 190 }
+        ];
+
+        const WARDROBE_PEDESTALS = [
+            { id: 'ped_color', x: 320, y: 470, r: 44, label: 'Cycle Sweater Color', icon: '👕', color: '#38bdf8' },
+            { id: 'ped_hat', x: 540, y: 470, r: 44, label: 'Cycle Hat Style', icon: '🎩', color: '#fbbf24' },
+            { id: 'ped_party', x: 760, y: 470, r: 44, label: 'Sparkle Spin', icon: '✨', color: '#fb7185' },
+            { id: 'ped_random', x: 960, y: 470, r: 44, label: 'Surprise Outfit', icon: '🎲', color: '#34d399' }
+        ];
+
+        // ====================================================================
+        // MOBILE / PHONE RESPONSIVE CONTROLS & VIRTUAL ANALOG STICK
+        // ====================================================================
+        function initMobileThumbstick() {
+            const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth < 850);
+            setTouchPadVisibility(isTouchDevice);
+
+            if (window.innerWidth < 640) {
+                toggleChatDrawer(true);
+            }
+
+            const zone = document.getElementById('mobile-stick-zone');
+            const knob = document.getElementById('mobile-stick-knob');
+            let activeTouchId = null;
+
+            function moveKnob(clientX, clientY) {
+                const rect = zone.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = (rect.width || 112) * 0.36;
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                knob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+                state.stick.x = dist > 6 ? dx / maxR : 0;
+                state.stick.y = dist > 6 ? dy / maxR : 0;
+            }
+
+            zone.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                activeTouchId = t.identifier;
+                moveKnob(t.clientX, t.clientY);
+            }, { passive: false });
+
+            zone.addEventListener('touchmove', function (e) {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === activeTouchId) {
+                        moveKnob(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                    }
+                }
+            }, { passive: false });
+
+            function releaseKnob(e) {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === activeTouchId) {
+                        activeTouchId = null;
+                        knob.style.transform = 'translate(0px, 0px)';
+                        state.stick.x = 0;
+                        state.stick.y = 0;
+                    }
+                }
+            }
+            zone.addEventListener('touchend', releaseKnob, { passive: false });
+            zone.addEventListener('touchcancel', releaseKnob, { passive: false });
+
+            const sitBtn = document.getElementById('mobile-sit-btn');
+            sitBtn.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                mobileQuickSit();
+            }, { passive: false });
+            sitBtn.addEventListener('click', mobileQuickSit);
+
+            const interactBtn = document.getElementById('mobile-interact-btn');
+            interactBtn.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                handleInteract();
+            }, { passive: false });
+            interactBtn.addEventListener('click', handleInteract);
+        }
+
+        function setTouchPadVisibility(visible) {
+            state.touchControlsVisible = visible;
+            document.getElementById('mobile-stick-zone').classList.toggle('hidden', !visible);
+            document.getElementById('mobile-action-zone').classList.toggle('hidden', !visible);
+        }
+
+        function toggleTouchPadVisibility() {
+            setTouchPadVisibility(!state.touchControlsVisible);
+        }
+
+        function toggleChatDrawer(forceCollapse) {
+            state.chatCollapsed = (forceCollapse !== undefined && forceCollapse !== null) ? forceCollapse : !state.chatCollapsed;
+            document.getElementById('chat-body').classList.toggle('hidden', state.chatCollapsed);
+            document.getElementById('chat-collapse-btn').textContent = state.chatCollapsed ? 'Show' : 'Hide';
+        }
+
+        function mobileQuickSit() {
+            if (state.player.isSitting) {
+                standUpFromSeat();
+            } else {
+                const seat = findSitCandidate();
+                if (seat) sitOnSeat(seat);
+            }
+        }
+
+        // ====================================================================
+        // LOBBY & UI INITIALIZATION (IOS SAFARI SAFE INPUTS)
+        // ====================================================================
+        function enterClubhouseWorld() {
+            const nameInput = document.getElementById('player-name-input');
+            const nameVal = nameInput.value.trim();
+            state.player.name = nameVal || 'Alex';
+            nameInput.blur();
+            state.started = true;
+            audio.init();
+            document.getElementById('lobby-overlay').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            resizeCanvas();
+            updateRoomHUD();
+            connectToGlobalSunlitClubhouse();
+        }
+
+        function initLobbyUI() {
+            const nameInput = document.getElementById('player-name-input');
+            nameInput.addEventListener('touchstart', function (e) {
+                e.stopPropagation();
+            }, { passive: true });
+
+            const chatInput = document.getElementById('chat-input');
+            chatInput.addEventListener('touchstart', function (e) {
+                e.stopPropagation();
+            }, { passive: true });
+
+            const colorPicker = document.getElementById('color-picker');
+            OUTFIT_COLORS.forEach(function (c, idx) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'h-9 rounded-xl border-2 transition cursor-pointer ' + (idx === 0 ? 'border-slate-800 scale-105 shadow-md' : 'border-white opacity-85');
+                btn.style.backgroundColor = c.hex;
+                btn.onclick = function () {
+                    state.player.color = c;
+                    Array.from(colorPicker.children).forEach(function (el) {
+                        el.classList.remove('border-slate-800', 'scale-105', 'shadow-md');
+                        el.classList.add('border-white', 'opacity-85');
+                    });
+                    btn.classList.add('border-slate-800', 'scale-105', 'shadow-md');
+                    btn.classList.remove('border-white', 'opacity-85');
+                };
+                colorPicker.appendChild(btn);
+            });
+
+            const stylePicker = document.getElementById('style-picker');
+            HAT_STYLES.forEach(function (s, idx) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'py-2 px-1 rounded-xl text-[11px] font-bold border-2 transition cursor-pointer ' + (idx === 0 ? 'bg-amber-200 border-amber-500 text-slate-900' : 'bg-white border-amber-200 text-slate-600 hover:bg-amber-50');
+                btn.textContent = s.label;
+                btn.onclick = function () {
+                    state.player.hat = s.id;
+                    Array.from(stylePicker.children).forEach(function (el) {
+                        el.className = 'py-2 px-1 rounded-xl text-[11px] font-bold border-2 transition cursor-pointer bg-white border-amber-200 text-slate-600 hover:bg-amber-50';
+                    });
+                    btn.className = 'py-2 px-1 rounded-xl text-[11px] font-bold border-2 transition cursor-pointer bg-amber-200 border-amber-500 text-slate-900';
+                };
+                stylePicker.appendChild(btn);
+            });
+
+            document.getElementById('enter-clubhouse-btn').onclick = enterClubhouseWorld;
+        }
+
+        function updateRoomHUD() {
+            const roomMeta = {
+                lounge: { title: 'Main Sunlit Lounge', hint: 'Walk to any couch & press ↓ to sit' },
+                arcade: { title: 'Game Booth Hall', hint: 'Walk to Booth #1 to play DEADZONE DUO' },
+                wardrobe: { title: 'Wardrobe & Mirror Room', hint: 'Step on the colorful rugs to change outfits' },
+                patio: { title: 'Sunny Garden Patio', hint: 'Enjoy the fresh air, fountain & loungers' }
+            };
+            const info = roomMeta[state.currentRoom];
+            document.getElementById('room-title').textContent = info.title;
+            document.getElementById('room-hint').textContent = info.hint;
+
+            ['lounge', 'arcade', 'wardrobe', 'patio'].forEach(function (r) {
+                const el = document.getElementById('map-' + r);
+                if (el) {
+                    el.className = r === state.currentRoom
+                        ? 'rounded-sm bg-amber-500 shadow-sm transition-colors'
+                        : 'rounded-sm bg-slate-300 transition-colors';
+                }
+            });
+        }
+
+        // ====================================================================
+        // CHAT, EMOTES & INTERACTIONS
+        // ====================================================================
+        function addChatMessage(sender, text, colorClass) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = colorClass || 'text-slate-700';
+            div.innerHTML = '<span class="font-bold">' + escapeHTML(sender) + ':</span> ' + escapeHTML(text);
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, function (m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+
+        document.getElementById('chat-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if (msg) {
+                addChatMessage(state.player.name, msg, 'text-slate-800');
+                state.player.chatBubble = msg;
+                state.player.chatTimer = 4.5;
+                broadcastToClubhouse({ type: 'chat', sender: state.player.name, text: msg });
+                input.value = '';
+            }
+            input.blur();
+        });
+
+        function triggerEmote(num) {
+            if (!state.started || state.modalOpen) return;
+            audio.init();
+            audio.playEmoteChime();
+            if (num === 1) { state.player.waveTimer = 1.5; state.player.emojiBubble = '👋 Hi there!'; state.player.emojiTimer = 1.9; }
+            else if (num === 2) { state.player.danceTimer = 1.4; state.player.emojiBubble = '💃✨'; state.player.emojiTimer = 1.6; }
+            else if (num === 3) {
+                const colors = ['#f59e0b', '#38bdf8', '#fb7185', '#34d399', '#a78bfa'];
+                for (let i = 0; i < 34; i++) {
+                    const angle = Math.random() * Math.PI * 2, speed = 75 + Math.random() * 165;
+                    state.particles.push({ x: state.player.x, y: state.player.y - 12, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 50, size: 5 + Math.random() * 5, color: colors[i % colors.length], life: 1.1 + Math.random() * 0.5 });
+                }
+                state.player.emojiBubble = '🎉 Party!';
+                state.player.emojiTimer = 1.6;
+            } else if (num === 4) {
+                const laughs = ['😄 Haha!', '😂', '☀️ Nice!', '🎉'];
+                state.player.emojiBubble = laughs[Math.floor(Math.random() * laughs.length)];
+                state.player.emojiTimer = 2.0;
+            }
+            broadcastToClubhouse({
+                type: 'emote_sync',
+                danceTimer: state.player.danceTimer,
+                waveTimer: state.player.waveTimer,
+                emojiBubble: state.player.emojiBubble,
+                emojiTimer: state.player.emojiTimer
+            });
+        }
+
+        function toggleJukebox() {
+            const track = audio.toggleJukebox();
+            const btn = document.getElementById('jukebox-hud-btn');
+            if (track) {
+                btn.innerHTML = '🎶 ' + escapeHTML(track.name);
+                addChatMessage('Jukebox', 'Playing "' + track.name + '"', 'text-sky-800');
+                broadcastToClubhouse({ type: 'jukebox_sync', trackName: track.name });
+            } else {
+                btn.innerHTML = '🎶 <span class="hidden sm:inline">Jukebox: </span>OFF';
+                addChatMessage('Jukebox', 'Music paused.', 'text-slate-500');
+                broadcastToClubhouse({ type: 'jukebox_sync', trackName: null });
+            }
+        }
+
+        function handleInteract() {
+            if (!state.started || state.modalOpen || !state.nearbyAction) return;
+            if (state.nearbyAction.type === 'jukebox') toggleJukebox();
+            else if (state.nearbyAction.type === 'booth') openGameBoothModal(state.nearbyAction.data);
+            else if (state.nearbyAction.type === 'sit') sitOnSeat(state.nearbyAction.data);
+        }
+
+        function sitOnSeat(seat) {
+            const p = state.player;
+            p.isSitting = true; p.sittingOn = seat; p.sitCooldown = 0.25;
+            audio.init(); audio.playSitPop();
+            if (seat.type === 'sofa_horizontal') {
+                p.x = Math.max(seat.x + 34, Math.min(seat.x + seat.w - 34, p.x));
+                p.y = seat.seatY; p.facingX = 0; p.facingY = seat.facing === 'south' ? 1 : -1;
+            } else if (seat.type === 'armchair') {
+                p.x = seat.seatX; p.y = seat.seatY; p.facingX = -1; p.facingY = 0;
+            } else if (seat.type === 'lounger') {
+                p.x = seat.x + seat.w / 2; p.y = seat.seatY; p.facingX = 0; p.facingY = 1;
+            }
+        }
+
+        function standUpFromSeat() {
+            const p = state.player;
+            if (!p.isSitting || !p.sittingOn) return;
+            const seat = p.sittingOn;
+            p.isSitting = false; p.sittingOn = null;
+            if (seat.type === 'sofa_horizontal') p.y = seat.facing === 'south' ? seat.y + seat.h + 24 : seat.y - 24;
+            else if (seat.type === 'armchair') p.x = seat.x - 26;
+            else if (seat.type === 'lounger') p.y = seat.y + seat.h + 24;
+        }
+
+        // ====================================================================
+        // MODULAR GAME BOOTH MODAL CONTROLLER
+        // ====================================================================
+        function openGameBoothModal(booth) {
+            state.modalOpen = true;
+            state.activeBooth = booth;
+            state.keys = {};
+            state.stick.x = 0;
+            state.stick.y = 0;
+
+            document.getElementById('modal-stand-icon').textContent = booth.icon;
+            document.getElementById('modal-stand-title').textContent = booth.title;
+            document.getElementById('modal-stand-subtitle').textContent = booth.subtitle;
+            document.getElementById('placeholder-heading').textContent = 'Ready for Mini-Game Cartridge #' + (booth.slotIndex + 1);
+            document.getElementById('debug-slot-num').textContent = booth.slotIndex + 1;
+
+            launchMountedGameInModal(booth);
+            document.getElementById('arcade-modal').classList.remove('hidden');
+        }
+
+        function closeGameBoothModal() {
+            window.ArcadeHub.unmountGame();
+            state.modalOpen = false;
+            state.activeBooth = null;
+            state.keys = {};
+            document.getElementById('arcade-modal').classList.add('hidden');
+            window.focus();
+        }
+
+        document.getElementById('close-arcade-modal').addEventListener('click', closeGameBoothModal);
+
+        // ====================================================================
+        // KEYBOARD & CANVAS TAP INTERACTION
+        // ====================================================================
+        window.addEventListener('keydown', function (e) {
+            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+            if (activeTag === 'input' || activeTag === 'textarea') return;
+
+            if (e.key === 'Enter' && state.started && !state.modalOpen) {
+                e.preventDefault();
+                if (state.chatCollapsed) toggleChatDrawer(false);
+                document.getElementById('chat-input').focus();
+                return;
+            }
+            if (e.key === 'Escape' && state.modalOpen) {
+                closeGameBoothModal();
+                return;
+            }
+            const k = e.key.toLowerCase();
+            state.keys[k] = true;
+            if (k === '1') triggerEmote(1);
+            if (k === '2') triggerEmote(2);
+            if (k === '3') triggerEmote(3);
+            if (k === '4') triggerEmote(4);
+            if (k === 'e') handleInteract();
+        });
+
+        window.addEventListener('keyup', function (e) { state.keys[e.key.toLowerCase()] = false; });
+
+        canvas.addEventListener('click', function (e) {
+            if (!state.started || state.modalOpen) return;
+            const rect = canvas.getBoundingClientRect();
+            const scale = Math.min((rect.width - 12) / WORLD_W, (rect.height - 12) / WORLD_H);
+            const offsetX = (rect.width - WORLD_W * scale) / 2;
+            const offsetY = (rect.height - WORLD_H * scale) / 2;
+            const worldX = (e.clientX - rect.left - offsetX) / scale;
+            const worldY = (e.clientY - rect.top - offsetY) / scale;
+
+            if (state.currentRoom === 'arcade') {
+                for (let i = 0; i < GAME_BOOTHS.length; i++) {
+                    const booth = GAME_BOOTHS[i];
+                    if (worldX >= booth.x - 15 && worldX <= booth.x + booth.width + 15 &&
+                        worldY >= booth.y - 25 && worldY <= booth.y + booth.height + 25) {
+                        openGameBoothModal(booth);
+                        return;
+                    }
+                }
+            }
+        });
+
+        // ====================================================================
+        // COLLISION & UPDATE SIMULATION
+        // ====================================================================
+        function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+            const closestX = Math.max(rx, Math.min(cx, rx + rw));
+            const closestY = Math.max(ry, Math.min(cy, ry + rh));
+            const dx = cx - closestX, dy = cy - closestY;
+            return (dx * dx + dy * dy) < (cr * cr);
+        }
+
+        function resolveCircleRect(entity, rx, ry, rw, rh) {
+            const closestX = Math.max(rx, Math.min(entity.x, rx + rw));
+            const closestY = Math.max(ry, Math.min(entity.y, ry + rh));
+            const dx = entity.x - closestX, dy = entity.y - closestY;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < entity.radius * entity.radius) {
+                const dist = Math.sqrt(distSq) || 0.001;
+                const overlap = entity.radius - dist;
+                entity.x += (dx / dist) * overlap; entity.y += (dy / dist) * overlap;
+            }
+        }
+
+        function update(dt) {
+            state.time += dt;
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 240 * dt; pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+
+            if (!state.started) return;
+
+            const p = state.player;
+            if (p.sitCooldown > 0) p.sitCooldown = Math.max(0, p.sitCooldown - dt);
+            if (p.danceTimer > 0) p.danceTimer = Math.max(0, p.danceTimer - dt);
+            if (p.waveTimer > 0) p.waveTimer = Math.max(0, p.waveTimer - dt);
+            if (p.emojiTimer > 0) p.emojiTimer = Math.max(0, p.emojiTimer - dt);
+            if (p.chatTimer > 0) p.chatTimer = Math.max(0, p.chatTimer - dt);
+
+            net.remotePlayers.forEach(function (rp) {
+                if (rp.danceTimer > 0) rp.danceTimer = Math.max(0, rp.danceTimer - dt);
+                if (rp.waveTimer > 0) rp.waveTimer = Math.max(0, rp.waveTimer - dt);
+                if (rp.emojiTimer > 0) rp.emojiTimer = Math.max(0, rp.emojiTimer - dt);
+                if (rp.chatTimer > 0) rp.chatTimer = Math.max(0, rp.chatTimer - dt);
+            });
+
+            const upPressed = state.keys['w'] || state.keys['arrowup'] || state.stick.y < -0.45;
+            const downPressed = state.keys['s'] || state.keys['arrowdown'] || state.stick.y > 0.45;
+            const leftPressed = state.keys['a'] || state.keys['arrowleft'] || state.stick.x < -0.45;
+            const rightPressed = state.keys['d'] || state.keys['arrowright'] || state.stick.x > 0.45;
+
+            if (p.isSitting) {
+                p.walkCycle = 0;
+                if (!state.modalOpen && (upPressed || leftPressed || rightPressed)) standUpFromSeat();
+            } else {
+                if (!state.modalOpen && downPressed && p.sitCooldown <= 0) {
+                    const seatCandidate = findSitCandidate();
+                    if (seatCandidate) sitOnSeat(seatCandidate);
+                }
+                if (!p.isSitting) {
+                    let moveX = state.stick.x;
+                    let moveY = state.stick.y;
+                    if (!state.modalOpen) {
+                        if (state.keys['w'] || state.keys['arrowup']) moveY -= 1;
+                        if (state.keys['s'] || state.keys['arrowdown']) moveY += 1;
+                        if (state.keys['a'] || state.keys['arrowleft']) moveX -= 1;
+                        if (state.keys['d'] || state.keys['arrowright']) moveX += 1;
+                    }
+                    if (moveX !== 0 || moveY !== 0) {
+                        const len = Math.hypot(moveX, moveY);
+                        if (len > 1) { moveX /= len; moveY /= len; }
+                        p.x += moveX * p.speed * dt; p.y += moveY * p.speed * dt;
+                        p.facingX = moveX; p.facingY = moveY; p.walkCycle += dt * 11;
+                    } else p.walkCycle = 0;
+                }
+            }
+
+            updateDoorsAndRoomTransitions(dt);
+
+            const wallPad = 82;
+            if (state.currentRoom === 'lounge') {
+                if (!p.isSitting) {
+                    LOUNGE_FURNITURE.forEach(function (item) {
+                        resolveCircleRect(p, item.x, item.y, item.w, item.h);
+                    });
+                }
+
+                const ball = state.beachBall;
+                const dBall = Math.hypot(p.x - ball.x, p.y - ball.y);
+                if (!p.isSitting && dBall < p.radius + ball.radius) {
+                    const nx = (ball.x - p.x) / (dBall || 1), ny = (ball.y - p.y) / (dBall || 1);
+                    ball.vx = nx * 330; ball.vy = ny * 330; audio.playBallBounce();
+                    broadcastToClubhouse({ type: 'ball_sync', ball: ball });
+                }
+
+                net.remotePlayers.forEach(function (rp) {
+                    if (rp.room === 'lounge' && !rp.isSitting) {
+                        const dRemote = Math.hypot(rp.x - ball.x, rp.y - ball.y);
+                        if (dRemote < (rp.radius || 21) + ball.radius) {
+                            const rnx = (ball.x - rp.x) / (dRemote || 1), rny = (ball.y - rp.y) / (dRemote || 1);
+                            ball.vx = rnx * 330; ball.vy = rny * 330;
+                            ball.x = rp.x + rnx * ((rp.radius || 21) + ball.radius + 2);
+                            ball.y = rp.y + rny * ((rp.radius || 21) + ball.radius + 2);
+                        }
+                    }
+                });
+
+                ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+                ball.vx *= Math.pow(0.24, dt); ball.vy *= Math.pow(0.24, dt);
+                ball.rotation += (ball.vx + ball.vy) * 0.014 * dt;
+
+                if (ball.x - ball.radius < wallPad) { ball.x = wallPad + ball.radius; ball.vx *= -0.8; }
+                if (ball.x + ball.radius > WORLD_W - wallPad) { ball.x = WORLD_W - wallPad - ball.radius; ball.vx *= -0.8; }
+                if (ball.y - ball.radius < wallPad + 16) { ball.y = wallPad + 16 + ball.radius; ball.vy *= -0.8; }
+                if (ball.y + ball.radius > WORLD_H - wallPad) { ball.y = WORLD_H - wallPad - ball.radius; ball.vy *= -0.8; }
+
+                LOUNGE_FURNITURE.forEach(function (item) {
+                    if (circleRectCollide(ball.x, ball.y, ball.radius, item.x, item.y, item.w, item.h)) {
+                        resolveCircleRect(ball, item.x, item.y, item.w, item.h);
+                        ball.vx *= -0.75; ball.vy *= -0.75;
+                    }
+                });
+
+                const dog = state.petDog;
+                dog.x += dog.vx * dt; dog.y += dog.vy * dt; dog.tailWag += dt * 14;
+                if (dog.x < 480 || dog.x > 820) { dog.vx *= -1; dog.facing = Math.sign(dog.vx); }
+                if (dog.y < 190 || dog.y > 350) dog.vy *= -1;
+            } else if (state.currentRoom === 'arcade') {
+                GAME_BOOTHS.forEach(function (booth) {
+                    resolveCircleRect(p, booth.x, booth.y, booth.width, booth.height);
+                });
+            } else if (state.currentRoom === 'wardrobe') {
+                let onAnyPedestal = null;
+                for (let i = 0; i < WARDROBE_PEDESTALS.length; i++) {
+                    const ped = WARDROBE_PEDESTALS[i];
+                    if (Math.hypot(p.x - ped.x, p.y - ped.y) < ped.r) {
+                        onAnyPedestal = ped.id;
+                        if (state.lastPedestalTriggered !== ped.id) { state.lastPedestalTriggered = ped.id; triggerWardrobePedestal(ped.id); }
+                        break;
+                    }
+                }
+                if (!onAnyPedestal) state.lastPedestalTriggered = null;
+            } else if (state.currentRoom === 'patio') {
+                if (!p.isSitting) {
+                    PATIO_FURNITURE.forEach(function (item) {
+                        resolveCircleRect(p, item.x, item.y, item.w, item.h);
+                    });
+                }
+            }
+
+            updateNearbyActionPrompt();
+
+            if (net.connections.size > 0) {
+                const now = performance.now();
+                if (now - net.lastSyncSent >= 50) {
+                    net.lastSyncSent = now;
+                    broadcastToClubhouse({ type: 'player_sync', room: state.currentRoom, player: serializeLocalPlayer() });
+                }
+            }
+        }
+
+        function findSitCandidate() {
+            const p = state.player;
+            const list = state.currentRoom === 'lounge' ? LOUNGE_FURNITURE : (state.currentRoom === 'patio' ? PATIO_FURNITURE : []);
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (item.type === 'sofa_horizontal') {
+                    const withinX = p.x >= item.x - 10 && p.x <= item.x + item.w + 10;
+                    const inFrontZone = item.facing === 'south' ? (p.y >= item.y + item.h - 8 && p.y <= item.y + item.h + 46) : (p.y <= item.y + 8 && p.y >= item.y - 46);
+                    if (withinX && inFrontZone) return item;
+                } else if (item.type === 'armchair') {
+                    if (p.x >= item.x - 46 && p.x <= item.x + 12 && p.y >= item.y - 10 && p.y <= item.y + item.h + 10) return item;
+                } else if (item.type === 'lounger') {
+                    if (p.x >= item.x - 10 && p.x <= item.x + item.w + 10 && p.y >= item.y + item.h - 8 && p.y <= item.y + item.h + 46) return item;
+                }
+            }
+            return null;
+        }
+
+        function updateNearbyActionPrompt() {
+            const p = state.player;
+            state.nearbyAction = null;
+
+            if (p.isSitting) {
+                state.nearbyAction = { type: 'stand', label: 'Move Up / Tap Sit to Stand', key: '↑' };
+            } else if (state.currentRoom === 'lounge') {
+                const jukebox = LOUNGE_FURNITURE.find(function (f) { return f.type === 'jukebox'; });
+                if (jukebox && Math.hypot(p.x - (jukebox.x + jukebox.w / 2), p.y - (jukebox.y + jukebox.h / 2)) < 105) {
+                    state.nearbyAction = { type: 'jukebox', label: 'Play / Switch Jukebox', key: 'E' };
+                } else {
+                    const seat = findSitCandidate();
+                    if (seat) state.nearbyAction = { type: 'sit', data: seat, label: 'Sit on Couch', key: '↓' };
+                }
+            } else if (state.currentRoom === 'arcade') {
+                for (let i = 0; i < GAME_BOOTHS.length; i++) {
+                    const booth = GAME_BOOTHS[i];
+                    const dist = Math.hypot(p.x - (booth.x + booth.width / 2), p.y - (booth.y + booth.height / 2));
+                    if (dist < 135) {
+                        const openCount = booth.id === 'booth_1'
+                            ? Array.from(net.dzLobbies.values()).filter(function (l) { return l.status === 'open'; }).length
+                            : 0;
+                        const label = openCount > 0
+                            ? ('Open ' + booth.title + ' (' + openCount + ' Public ' + (openCount === 1 ? 'Lobby' : 'Lobbies') + ')')
+                            : ('Open ' + booth.title);
+                        state.nearbyAction = { type: 'booth', data: booth, label: label, key: 'E' };
+                        break;
+                    }
+                }
+            } else if (state.currentRoom === 'patio') {
+                const seat = findSitCandidate();
+                if (seat) state.nearbyAction = { type: 'sit', data: seat, label: 'Sit on Lounger', key: '↓' };
+            }
+
+            const promptEl = document.getElementById('interact-prompt');
+            const mobileInteractBtn = document.getElementById('mobile-interact-btn');
+            if (state.nearbyAction && !state.modalOpen) {
+                document.getElementById('interact-key-badge').textContent = state.nearbyAction.key;
+                document.getElementById('interact-label').textContent = state.nearbyAction.label;
+                promptEl.classList.remove('hidden');
+                mobileInteractBtn.classList.add('ring-4', 'ring-sky-400', 'scale-105');
+            } else {
+                promptEl.classList.add('hidden');
+                mobileInteractBtn.classList.remove('ring-4', 'ring-sky-400', 'scale-105');
+            }
+        }
+
+        function triggerWardrobePedestal(id) {
+            const p = state.player;
+            audio.init(); audio.playEmoteChime();
+            if (id === 'ped_color') {
+                const idx = OUTFIT_COLORS.findIndex(function (c) { return c.hex === p.color.hex; });
+                p.color = OUTFIT_COLORS[(idx + 1) % OUTFIT_COLORS.length];
+                p.emojiBubble = '👕 ' + p.color.name; p.emojiTimer = 1.5;
+            } else if (id === 'ped_hat') {
+                const idx = HAT_STYLES.findIndex(function (h) { return h.id === p.hat; });
+                const next = HAT_STYLES[(idx + 1) % HAT_STYLES.length];
+                p.hat = next.id; p.emojiBubble = next.label; p.emojiTimer = 1.5;
+            } else if (id === 'ped_party') {
+                triggerEmote(3); p.danceTimer = 1.2;
+            } else if (id === 'ped_random') {
+                p.color = OUTFIT_COLORS[Math.floor(Math.random() * OUTFIT_COLORS.length)];
+                p.hat = HAT_STYLES[Math.floor(Math.random() * HAT_STYLES.length)].id;
+                p.emojiBubble = '✨ Fresh Look!'; p.emojiTimer = 1.6;
+            }
+        }
+
+        function updateDoorsAndRoomTransitions(dt) {
+            const p = state.player;
+            const wallPad = 82;
+            const hasNorthDoor = state.currentRoom === 'lounge';
+            const hasSouthDoor = state.currentRoom === 'arcade';
+            const hasWestDoor = state.currentRoom === 'lounge' || state.currentRoom === 'patio';
+            const hasEastDoor = state.currentRoom === 'lounge' || state.currentRoom === 'wardrobe';
+
+            const openN = hasNorthDoor && Math.hypot(p.x - 600, p.y - 105) < 135;
+            const openS = hasSouthDoor && Math.hypot(p.x - 600, p.y - 695) < 135;
+            const openW = hasWestDoor && Math.hypot(p.x - 105, p.y - 400) < 135;
+            const openE = hasEastDoor && Math.hypot(p.x - 1095, p.y - 400) < 135;
+
+            const sensors = { north: openN, south: openS, west: openW, east: openE };
+            ['north', 'south', 'west', 'east'].forEach(function (dir) {
+                if (sensors[dir] && !state.doorWasOpen[dir]) audio.playDoorSlide(true);
+                if (!sensors[dir] && state.doorWasOpen[dir]) audio.playDoorSlide(false);
+                state.doorWasOpen[dir] = sensors[dir];
+                state.doorProgress[dir] += ((sensors[dir] ? 1 : 0) - state.doorProgress[dir]) * Math.min(1, dt * 9);
+            });
+
+            if (p.isSitting) return;
+
+            const inNorthGap = hasNorthDoor && p.x > 525 && p.x < 675 && state.doorProgress.north > 0.5;
+            if (!inNorthGap && p.y - p.radius < wallPad + 16) p.y = wallPad + 16 + p.radius;
+            else if (inNorthGap && p.y < 52) { state.currentRoom = 'arcade'; p.y = WORLD_H - 120; updateRoomHUD(); }
+
+            const inSouthGap = hasSouthDoor && p.x > 525 && p.x < 675 && state.doorProgress.south > 0.5;
+            if (!inSouthGap && p.y + p.radius > WORLD_H - wallPad) p.y = WORLD_H - wallPad - p.radius;
+            else if (inSouthGap && p.y > WORLD_H - 52) { state.currentRoom = 'lounge'; p.y = 128; updateRoomHUD(); }
+
+            const inWestGap = hasWestDoor && p.y > 325 && p.y < 475 && state.doorProgress.west > 0.5;
+            if (!inWestGap && p.x - p.radius < wallPad) p.x = wallPad + p.radius;
+            else if (inWestGap && p.x < 52) { state.currentRoom = state.currentRoom === 'lounge' ? 'wardrobe' : 'lounge'; p.x = WORLD_W - 120; updateRoomHUD(); }
+
+            const inEastGap = hasEastDoor && p.y > 325 && p.y < 475 && state.doorProgress.east > 0.5;
+            if (!inEastGap && p.x + p.radius > WORLD_W - wallPad) p.x = WORLD_W - wallPad - p.radius;
+            else if (inEastGap && p.x > WORLD_W - 52) { state.currentRoom = state.currentRoom === 'lounge' ? 'patio' : 'lounge'; p.x = 120; updateRoomHUD(); }
+        }
+
+        // ====================================================================
+        // RENDERING ENGINE: SUNLIT ARCHITECTURE & 4 CONNECTED ROOMS
+        // ====================================================================
+        function getViewportSize() {
+            const w = window.innerWidth || document.documentElement.clientWidth || document.body.clientWidth || 375;
+            const h = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight || 559;
+            return { w: Math.max(300, w), h: Math.max(300, h) };
+        }
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const size = getViewportSize();
+            canvas.style.width = size.w + 'px';
+            canvas.style.height = size.h + 'px';
+            canvas.width = Math.floor(size.w * dpr);
+            canvas.height = Math.floor(size.h * dpr);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', function () {
+            setTimeout(resizeCanvas, 120);
+        });
+        resizeCanvas();
+
+        function roundRectPath(x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, r);
+        }
+
+        function render() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const size = getViewportSize();
+            const screenW = size.w, screenH = size.h;
+
+            if (canvas.width !== Math.floor(screenW * dpr) || canvas.height !== Math.floor(screenH * dpr)) {
+                resizeCanvas();
+            }
+
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, screenH);
+            skyGrad.addColorStop(0, '#7dd3fc'); skyGrad.addColorStop(0.55, '#bae6fd'); skyGrad.addColorStop(1, '#e0f2fe');
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, screenW, screenH);
+
+            drawOutdoorClouds(screenW, screenH);
+
+            const scale = Math.min((screenW - 8) / WORLD_W, (screenH - 8) / WORLD_H);
+            const offsetX = (screenW - WORLD_W * scale) / 2;
+            const offsetY = (screenH - WORLD_H * scale) / 2;
+            ctx.translate(offsetX, offsetY); ctx.scale(scale, scale);
+
+            if (state.currentRoom === 'lounge') renderSunlitLounge();
+            else if (state.currentRoom === 'arcade') renderArcadeBoothHall();
+            else if (state.currentRoom === 'wardrobe') renderWardrobeMirrorRoom();
+            else if (state.currentRoom === 'patio') renderSunnyGardenPatio();
+
+            net.remotePlayers.forEach(function (rp) {
+                if (rp.room === state.currentRoom) {
+                    renderCharacter(rp, 1.0);
+                }
+            });
+
+            renderCharacter(state.player, 1.0);
+
+            state.particles.forEach(function (pt) {
+                ctx.fillStyle = pt.color; ctx.globalAlpha = Math.max(0, pt.life);
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size / 2, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            ctx.restore();
+        }
+
+        function drawOutdoorClouds(w, h) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            const clouds = [
+                { x: ((state.time * 14) % (w + 300)) - 150, y: h * 0.14, s: 1.1 },
+                { x: ((state.time * 9 + 420) % (w + 300)) - 150, y: h * 0.84, s: 0.9 },
+                { x: ((state.time * 11 + 820) % (w + 300)) - 150, y: h * 0.28, s: 0.8 }
+            ];
+            clouds.forEach(function (c) {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 34 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 28 * c.s, c.y - 10 * c.s, 42 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 62 * c.s, c.y, 32 * c.s, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawOakHardwoodFloor() {
+            roundRectPath(64, 64, WORLD_W - 128, WORLD_H - 128, 22);
+            ctx.fillStyle = '#deb887'; ctx.fill();
+            ctx.save(); ctx.clip();
+            const plankH = 34, plankW = 170;
+            for (let row = 0; row < Math.ceil(WORLD_H / plankH); row++) {
+                const y = row * plankH, offset = (row % 2) * (plankW / 2);
+                for (let col = -1; col < Math.ceil(WORLD_W / plankW) + 1; col++) {
+                    const x = col * plankW + offset;
+                    const shade = ((row * 7 + col * 13) % 3);
+                    ctx.fillStyle = shade === 0 ? '#d8b07a' : (shade === 1 ? '#e2be8d' : '#cfa36b');
+                    ctx.fillRect(x, y, plankW - 1.5, plankH - 1.5);
+                    ctx.strokeStyle = 'rgba(139, 90, 43, 0.14)'; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(x + 12, y + plankH * 0.45); ctx.lineTo(x + plankW - 18, y + plankH * 0.45); ctx.stroke();
+                }
+            }
+            const wallShadow = ctx.createLinearGradient(0, 64, 0, 128);
+            wallShadow.addColorStop(0, 'rgba(92, 58, 33, 0.24)'); wallShadow.addColorStop(1, 'rgba(92, 58, 33, 0)');
+            ctx.fillStyle = wallShadow; ctx.fillRect(64, 64, WORLD_W - 128, 64);
+            ctx.restore();
+        }
+
+        function drawBuildingWalls() {
+            roundRectPath(62, 68, WORLD_W - 124, WORLD_H - 124, 24);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.18)'; ctx.fill();
+            roundRectPath(64, 64, WORLD_W - 128, WORLD_H - 128, 22);
+            ctx.lineWidth = 18; ctx.strokeStyle = '#fffbeb'; ctx.stroke();
+            roundRectPath(55, 55, WORLD_W - 110, WORLD_H - 110, 26);
+            ctx.lineWidth = 3; ctx.strokeStyle = '#92400e'; ctx.stroke();
+            roundRectPath(73, 73, WORLD_W - 146, WORLD_H - 146, 16);
+            ctx.lineWidth = 3; ctx.strokeStyle = '#b45309'; ctx.stroke();
+        }
+
+        function drawSunnyNorthWindow(x, w) {
+            roundRectPath(x, 54, w, 24, 6); ctx.fillStyle = '#38bdf8'; ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath(); ctx.arc(x + w * 0.28, 74, 16, Math.PI, 0); ctx.arc(x + w * 0.68, 74, 20, Math.PI, 0); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; roundRectPath(x, 54, w, 24, 6); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x + w / 2, 54); ctx.lineTo(x + w / 2, 78); ctx.stroke();
+
+            const beamGrad = ctx.createLinearGradient(x, 78, x + 70, 340);
+            beamGrad.addColorStop(0, 'rgba(254, 249, 195, 0.46)');
+            beamGrad.addColorStop(0.7, 'rgba(254, 240, 138, 0.14)');
+            beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath(); ctx.moveTo(x + 4, 78); ctx.lineTo(x + w - 4, 78); ctx.lineTo(x + w + 85, 340); ctx.lineTo(x + 55, 340); ctx.closePath(); ctx.fill();
+        }
+
+        function drawHorizontalAutomaticDoor(wallY, progress, signText, isUpArrow) {
+            const doorW = 176, leftX = 600 - doorW / 2, slide = progress * 74;
+            roundRectPath(leftX + 12, isUpArrow ? wallY + 14 : wallY - 56, doorW - 24, 42, 8);
+            ctx.fillStyle = '#b45309'; ctx.fill(); ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#e7c697'; ctx.fillRect(leftX, wallY - 12, doorW, 24);
+
+            const leafW = doorW / 2 - slide;
+            if (leafW > 5) {
+                roundRectPath(leftX, wallY - 10, leafW, 20, 4); ctx.fillStyle = '#92400e'; ctx.fill();
+                ctx.fillStyle = '#bae6fd'; ctx.fillRect(leftX + 6, wallY - 5, Math.max(0, leafW - 12), 10);
+                roundRectPath(leftX + doorW - leafW, wallY - 10, leafW, 20, 4); ctx.fillStyle = '#92400e'; ctx.fill();
+                ctx.fillStyle = '#bae6fd'; ctx.fillRect(leftX + doorW - leafW + 6, wallY - 5, Math.max(0, leafW - 12), 10);
+            }
+
+            const signY = isUpArrow ? wallY - 34 : wallY + 14;
+            roundRectPath(600 - 95, signY, 190, 22, 8);
+            ctx.fillStyle = '#78350f'; ctx.fill(); ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#fef3c7'; ctx.font = '700 11px "Fredoka", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(signText, 600, signY + 15);
+        }
+
+        function drawVerticalAutomaticDoor(wallX, progress, signText) {
+            const doorH = 170, topY = 400 - doorH / 2, slide = progress * 70;
+            const matX = wallX < 600 ? wallX + 14 : wallX - 56;
+            roundRectPath(matX, topY + 14, 42, doorH - 28, 8);
+            ctx.fillStyle = '#b45309'; ctx.fill(); ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#e7c697'; ctx.fillRect(wallX - 12, topY, 24, doorH);
+
+            const leafH = doorH / 2 - slide;
+            if (leafH > 5) {
+                roundRectPath(wallX - 10, topY, 20, leafH, 4); ctx.fillStyle = '#92400e'; ctx.fill();
+                ctx.fillStyle = '#bae6fd'; ctx.fillRect(wallX - 5, topY + 6, 10, Math.max(0, leafH - 12));
+                roundRectPath(wallX - 10, topY + doorH - leafH, 20, leafH, 4); ctx.fillStyle = '#92400e'; ctx.fill();
+                ctx.fillStyle = '#bae6fd'; ctx.fillRect(wallX - 5, topY + doorH - leafH + 6, 10, Math.max(0, leafH - 12));
+            }
+
+            const badgeX = wallX < 600 ? wallX + 64 : wallX - 164;
+            roundRectPath(badgeX, 388, 100, 24, 8);
+            ctx.fillStyle = '#78350f'; ctx.fill(); ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#fef3c7'; ctx.font = '700 11px "Fredoka", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(signText, badgeX + 50, 404);
+        }
+
+        function drawPlushSofa(sofa) {
+            const x = sofa.x, y = sofa.y, w = sofa.w, h = sofa.h, fabric = sofa.fabric, cushion = sofa.cushion, facing = sofa.facing;
+            roundRectPath(x + 4, y + 8, w, h, 18); ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+            roundRectPath(x, y, w, h, 16); ctx.fillStyle = fabric; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#7c2d12'; ctx.stroke();
+            const seatY = facing === 'south' ? y + 22 : y + 8, seatH = h - 30, cushionW = (w - 44) / 3;
+            for (let i = 0; i < 3; i++) {
+                const cx = x + 20 + i * (cushionW + 2);
+                roundRectPath(cx, seatY, cushionW, seatH, 9); ctx.fillStyle = cushion; ctx.fill();
+                ctx.strokeStyle = 'rgba(124, 45, 18, 0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+            const backY = facing === 'south' ? y + 4 : y + h - 24;
+            roundRectPath(x + 14, backY, w - 28, 20, 9); ctx.fillStyle = fabric; ctx.fill(); ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2; ctx.stroke();
+            roundRectPath(x + 2, y + 6, 20, h - 12, 10); ctx.fillStyle = fabric; ctx.fill(); ctx.stroke();
+            roundRectPath(x + w - 22, y + 6, 20, h - 12, 10); ctx.fillStyle = fabric; ctx.fill(); ctx.stroke();
+        }
+
+        function drawArmchair(chair) {
+            const x = chair.x, y = chair.y, w = chair.w, h = chair.h, fabric = chair.fabric, cushion = chair.cushion;
+            roundRectPath(x + 4, y + 7, w, h, 16); ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+            roundRectPath(x, y, w, h, 16); ctx.fillStyle = fabric; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1e3a8a'; ctx.stroke();
+            roundRectPath(x + 10, y + 16, w - 30, h - 32, 10); ctx.fillStyle = cushion; ctx.fill();
+            roundRectPath(x + w - 24, y + 10, 20, h - 20, 9); ctx.fillStyle = fabric; ctx.fill(); ctx.stroke();
+            roundRectPath(x + 6, y + 2, w - 12, 18, 8); ctx.fillStyle = fabric; ctx.fill(); ctx.stroke();
+            roundRectPath(x + 6, y + h - 20, w - 12, 18, 8); ctx.fillStyle = fabric; ctx.fill(); ctx.stroke();
+        }
+
+        function drawCoffeeTable(table) {
+            const x = table.x, y = table.y, w = table.w, h = table.h;
+            roundRectPath(x + 5, y + 8, w, h, 14); ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+            roundRectPath(x, y, w, h, 14); ctx.fillStyle = '#78350f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#451a03'; ctx.stroke();
+            roundRectPath(x + 8, y + 8, w - 16, h - 16, 9); ctx.fillStyle = '#92400e'; ctx.fill();
+            ctx.save(); ctx.translate(x + 44, y + 48); ctx.rotate(-0.18);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(-18, -22, 36, 44);
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(-14, -18, 28, 16);
+            ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-14, 3, 28, 4); ctx.fillRect(-14, 11, 20, 4);
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(x + 105, y + 36, 11, 0, Math.PI * 2); ctx.fillStyle = '#fef3c7'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#b45309'; ctx.stroke();
+            ctx.beginPath(); ctx.arc(x + 105, y + 36, 7, 0, Math.PI * 2); ctx.fillStyle = '#451a03'; ctx.fill();
+        }
+
+        function drawPottedPlant(plant) {
+            const cx = plant.x + plant.w / 2, cy = plant.y + plant.h / 2;
+            ctx.beginPath(); ctx.arc(cx + 3, cy + 5, 25, 0, Math.PI * 2); ctx.fillStyle = 'rgba(69, 39, 16, 0.22)'; ctx.fill();
+            ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fillStyle = '#c2410c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#7c2d12'; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fillStyle = '#3f2e21'; ctx.fill();
+            [0, 1.05, 2.1, 3.15, 4.2, 5.25].forEach(function (ang, i) {
+                const sway = Math.sin(state.time * 1.8 + i) * 0.05;
+                ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang + sway);
+                ctx.beginPath(); ctx.ellipse(15, 0, 14, 7, 0, 0, Math.PI * 2);
+                ctx.fillStyle = i % 2 === 0 ? '#16a34a' : '#22c55e'; ctx.fill();
+                ctx.strokeStyle = '#14532d'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawClassicJukebox(jb) {
+            const x = jb.x, y = jb.y, w = jb.w, h = jb.h;
+            roundRectPath(x + 4, y + 7, w, h, 24); ctx.fillStyle = 'rgba(69, 39, 16, 0.28)'; ctx.fill();
+            roundRectPath(x, y, w, h, 26); ctx.fillStyle = '#7f1d1d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#f59e0b'; ctx.stroke();
+            roundRectPath(x + 12, y + 10, w - 24, h - 34, 18); ctx.fillStyle = '#fef3c7'; ctx.fill();
+            const barColors = ['#ef4444', '#f59e0b', '#10b981', '#0284c7'];
+            for (let i = 0; i < 4; i++) {
+                const bh = audio.playing ? 12 + Math.abs(Math.sin(state.time * 6 + i * 1.3)) * 28 : 8;
+                ctx.fillStyle = barColors[i]; ctx.fillRect(x + 20 + i * 14, y + 54 - bh, 10, bh);
+            }
+            roundRectPath(x + 14, y + 62, w - 28, 22, 6); ctx.fillStyle = '#d97706'; ctx.fill();
+            ctx.fillStyle = '#451a03'; ctx.font = '700 10px "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('JUKEBOX', x + w / 2, y + 77);
+        }
+
+        function drawBookshelf(shelf) {
+            const x = shelf.x, y = shelf.y, w = shelf.w, h = shelf.h;
+            roundRectPath(x, y, w, h, 8); ctx.fillStyle = '#78350f'; ctx.fill(); ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2.5; ctx.stroke();
+            const colors = ['#ef4444', '#38bdf8', '#fbbf24', '#34d399', '#a78bfa', '#fb923c', '#f43f5e'];
+            let bx = x + 10, idx = 0;
+            while (bx < x + w - 16) {
+                const bw = 9 + (idx % 3) * 2;
+                ctx.fillStyle = colors[idx % colors.length]; ctx.fillRect(bx, y + 10, bw, h - 18);
+                ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(bx, y + 10, bw, h - 18);
+                bx += bw + 2; idx++;
+            }
+        }
+
+        function drawWovenAreaRug(x, y, w, h, mainColor, borderColor) {
+            ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2;
+            for (let fy = y + 12; fy < y + h - 10; fy += 10) {
+                ctx.beginPath(); ctx.moveTo(x - 8, fy); ctx.lineTo(x + w + 8, fy); ctx.stroke();
+            }
+            roundRectPath(x, y, w, h, 16); ctx.fillStyle = mainColor; ctx.fill();
+            roundRectPath(x + 12, y + 12, w - 24, h - 24, 10); ctx.lineWidth = 4; ctx.strokeStyle = borderColor; ctx.stroke();
+        }
+
+        function renderSunlitLounge() {
+            drawOakHardwoodFloor();
+            drawWovenAreaRug(165, 225, 290, 395, '#fef3c7', '#e07a5f');
+            drawBuildingWalls();
+            drawSunnyNorthWindow(175, 220);
+            drawSunnyNorthWindow(815, 220);
+            drawHorizontalAutomaticDoor(68, state.doorProgress.north, '▲ GAME BOOTHS ▲', true);
+            drawVerticalAutomaticDoor(68, state.doorProgress.west, '◀ WARDROBE');
+            drawVerticalAutomaticDoor(WORLD_W - 68, state.doorProgress.east, 'PATIO ▶');
+
+            LOUNGE_FURNITURE.forEach(function (item) {
+                if (item.type === 'sofa_horizontal') drawPlushSofa(item);
+                else if (item.type === 'armchair') drawArmchair(item);
+                else if (item.type === 'coffee_table') drawCoffeeTable(item);
+                else if (item.type === 'jukebox') drawClassicJukebox(item);
+                else if (item.type === 'bookshelf') drawBookshelf(item);
+                else if (item.type === 'plant') drawPottedPlant(item);
+            });
+            drawBeachBall(state.beachBall);
+            drawGoldenRetriever(state.petDog);
+        }
+
+        function drawBeachBall(b) {
+            ctx.save(); ctx.translate(b.x, b.y);
+            ctx.beginPath(); ctx.ellipse(2, b.radius - 2, b.radius * 0.85, b.radius * 0.4, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+            ctx.rotate(b.rotation);
+            ctx.beginPath(); ctx.arc(0, 0, b.radius, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+            const stripes = ['#ef4444', '#38bdf8', '#fbbf24'];
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, b.radius, (i * Math.PI * 2) / 3, (i * Math.PI * 2) / 3 + 0.95); ctx.closePath();
+                ctx.fillStyle = stripes[i]; ctx.fill();
+            }
+            ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fillStyle = '#fef3c7'; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.arc(0, 0, b.radius, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawGoldenRetriever(dog) {
+            ctx.save(); ctx.translate(dog.x, dog.y); ctx.scale(dog.facing, 1);
+            ctx.beginPath(); ctx.ellipse(0, 12, 22, 9, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(69, 39, 16, 0.22)'; ctx.fill();
+            const wag = Math.sin(dog.tailWag) * 0.45;
+            ctx.save(); ctx.translate(-18, -2); ctx.rotate(wag);
+            ctx.beginPath(); ctx.ellipse(-8, -4, 10, 4, -0.4, 0, Math.PI * 2); ctx.fillStyle = '#d97706'; ctx.fill(); ctx.restore();
+            roundRectPath(-18, -10, 34, 20, 10); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(8, -9, 5, 18);
+            ctx.beginPath(); ctx.arc(17, -6, 12, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill(); ctx.stroke();
+            roundRectPath(10, -10, 8, 14, 4); ctx.fillStyle = '#b45309'; ctx.fill();
+            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(21, -8, 2.2, 0, Math.PI * 2); ctx.arc(28, -5, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        function renderArcadeBoothHall() {
+            drawOakHardwoodFloor();
+            drawWovenAreaRug(535, 345, 130, 370, '#fef3c7', '#f59e0b');
+            drawBuildingWalls();
+            drawSunnyNorthWindow(210, 260);
+            drawSunnyNorthWindow(730, 260);
+            drawHorizontalAutomaticDoor(WORLD_H - 68, state.doorProgress.south, '▼ MAIN LOUNGE ▼', false);
+
+            const openLobbiesCount = Array.from(net.dzLobbies.values()).filter(function (l) { return l.status === 'open'; }).length;
+
+            GAME_BOOTHS.forEach(function (booth) {
+                const isNear = state.nearbyAction && state.nearbyAction.type === 'booth' && state.nearbyAction.data.id === booth.id;
+                const isFeatured = !!booth.mountedContent;
+
+                if (isFeatured) {
+                    const pulse = 8 + Math.sin(state.time * 4) * 4;
+                    roundRectPath(booth.x - pulse, booth.y - pulse, booth.width + pulse * 2, booth.height + pulse * 2, 20);
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+                    ctx.fill();
+                }
+
+                roundRectPath(booth.x + 5, booth.y + 9, booth.width, booth.height, 14);
+                ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+
+                roundRectPath(booth.x, booth.y + 28, booth.width, booth.height - 28, 12);
+                ctx.fillStyle = isFeatured ? '#1e293b' : '#b45309'; ctx.fill();
+                ctx.lineWidth = isNear ? 3.5 : 2.5;
+                ctx.strokeStyle = isNear ? '#fef08a' : (isFeatured ? '#fbbf24' : '#78350f'); ctx.stroke();
+
+                roundRectPath(booth.x - 4, booth.y + 26, booth.width + 8, 14, 6);
+                ctx.fillStyle = '#fde68a'; ctx.fill(); ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2; ctx.stroke();
+
+                const stripes = 6, sw = booth.width / stripes;
+                for (let i = 0; i < stripes; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? booth.awningMain : booth.awningStripe;
+                    roundRectPath(booth.x + i * sw, booth.y, sw + 1, 30, 6); ctx.fill();
+                }
+                roundRectPath(booth.x, booth.y, booth.width, 30, 8); ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(booth.icon, booth.x + booth.width / 2, booth.y + 68);
+
+                roundRectPath(booth.x + 12, booth.y + 76, booth.width - 24, 24, 6);
+                ctx.fillStyle = isFeatured ? '#fef08a' : '#fffbeb'; ctx.fill();
+                ctx.fillStyle = '#1e293b'; ctx.font = '700 12px "Fredoka", sans-serif';
+                ctx.fillText(booth.title, booth.x + booth.width / 2, booth.y + 92);
+
+                if (booth.id === 'booth_1' && openLobbiesCount > 0) {
+                    const pulseY = Math.sin(state.time * 6) * 3;
+                    roundRectPath(booth.x + booth.width / 2 - 74, booth.y - 34 + pulseY, 148, 24, 9);
+                    ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+                    ctx.fillStyle = '#ffffff'; ctx.font = '800 10px "JetBrains Mono", monospace';
+                    ctx.fillText(openLobbiesCount + ' OPEN ' + (openLobbiesCount === 1 ? 'LOBBY' : 'LOBBIES'), booth.x + booth.width / 2, booth.y - 18 + pulseY);
+                } else if (booth.badgeText && !isNear) {
+                    roundRectPath(booth.x + booth.width / 2 - 52, booth.y - 26, 104, 20, 8);
+                    ctx.fillStyle = '#10b981'; ctx.fill();
+                    ctx.fillStyle = '#ffffff'; ctx.font = '800 10px "JetBrains Mono", monospace';
+                    ctx.fillText(booth.badgeText, booth.x + booth.width / 2, booth.y - 12);
+                }
+
+                if (isNear && !(booth.id === 'booth_1' && openLobbiesCount > 0)) {
+                    const bob = Math.sin(state.time * 6) * 4;
+                    roundRectPath(booth.x + booth.width / 2 - 54, booth.y - 34 + bob, 108, 25, 10);
+                    ctx.fillStyle = '#fbbf24'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+                    ctx.fillStyle = '#1e293b'; ctx.font = '800 11px "JetBrains Mono", monospace';
+                    ctx.fillText(isFeatured ? '[E] PLAY GAME' : '[E] INSPECT', booth.x + booth.width / 2, booth.y - 17 + bob);
+                }
+            });
+        }
+
+        function renderWardrobeMirrorRoom() {
+            drawOakHardwoodFloor();
+            drawWovenAreaRug(240, 395, 790, 150, '#fffbeb', '#38bdf8');
+            drawBuildingWalls();
+            drawVerticalAutomaticDoor(WORLD_W - 68, state.doorProgress.east, 'LOUNGE ▶');
+
+            [230, 520, 810].forEach(function (mx) {
+                roundRectPath(mx, 86, 150, 195, 18); ctx.fillStyle = '#92400e'; ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.stroke();
+                roundRectPath(mx + 12, 98, 126, 171, 12); ctx.fillStyle = '#e0f2fe'; ctx.fill();
+
+                ctx.save(); ctx.beginPath(); ctx.roundRect(mx + 12, 98, 126, 171, 12); ctx.clip();
+                const relX = state.player.x - (mx + 75);
+                if (Math.abs(relX) < 160) {
+                    const reflY = 215 - (state.player.y - 280) * 0.25;
+                    const reflCopy = Object.assign({}, state.player, {
+                        x: mx + 75 + relX * 0.65,
+                        y: Math.max(150, Math.min(245, reflY)),
+                        chatTimer: 0,
+                        emojiTimer: 0
+                    });
+                    renderCharacter(reflCopy, 0.85);
+                }
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.beginPath(); ctx.moveTo(mx + 20, 98); ctx.lineTo(mx + 55, 98); ctx.lineTo(mx + 15, 265); ctx.lineTo(mx + 12, 265); ctx.closePath(); ctx.fill();
+                ctx.restore();
+            });
+
+            WARDROBE_PEDESTALS.forEach(function (ped) {
+                const pulse = Math.sin(state.time * 4) * 3;
+                ctx.beginPath(); ctx.arc(ped.x, ped.y, ped.r + pulse, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = ped.color; ctx.stroke();
+                ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ped.icon, ped.x, ped.y + 8);
+                ctx.fillStyle = '#334155'; ctx.font = '700 12px "Fredoka", sans-serif'; ctx.fillText(ped.label, ped.x, ped.y + ped.r + 22);
+            });
+        }
+
+        function renderSunnyGardenPatio() {
+            roundRectPath(64, 64, WORLD_W - 128, WORLD_H - 128, 22); ctx.fillStyle = '#d97706'; ctx.fill();
+            ctx.save(); ctx.clip();
+            for (let x = 64; x < WORLD_W - 64; x += 42) {
+                ctx.fillStyle = (Math.floor(x / 42) % 2 === 0) ? '#d99b52' : '#cf8d40';
+                ctx.fillRect(x, 64, 40, WORLD_H - 128);
+            }
+            ctx.restore();
+            roundRectPath(64, 64, WORLD_W - 128, WORLD_H - 128, 22); ctx.lineWidth = 16; ctx.strokeStyle = '#92400e'; ctx.stroke();
+            drawVerticalAutomaticDoor(68, state.doorProgress.west, '◀ LOUNGE');
+
+            PATIO_FURNITURE.forEach(function (item) {
+                if (item.type === 'lounger') {
+                    roundRectPath(item.x, item.y, item.w, item.h, 14); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+                    roundRectPath(item.x + 8, item.y + 8, item.w - 16, item.h - 16, 10); ctx.fillStyle = item.fabric; ctx.fill();
+                    roundRectPath(item.x + 14, item.y + 12, item.w - 28, 22, 8); ctx.fillStyle = '#fef3c7'; ctx.fill();
+                } else if (item.type === 'picnic_table') {
+                    roundRectPath(item.x, item.y + 10, item.w, 22, 6); ctx.fillStyle = '#b45309'; ctx.fill();
+                    roundRectPath(item.x, item.y + item.h - 32, item.w, 22, 6); ctx.fillStyle = '#b45309'; ctx.fill();
+                    roundRectPath(item.x + 16, item.y + 34, item.w - 32, item.h - 68, 10); ctx.fillStyle = '#92400e'; ctx.fill(); ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2; ctx.stroke();
+                } else if (item.type === 'fountain') {
+                    const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
+                    ctx.beginPath(); ctx.arc(cx, cy, 78, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(cx, cy, 64, 0, Math.PI * 2); ctx.fillStyle = '#38bdf8'; ctx.fill();
+                    const ripple = ((state.time * 24) % 46);
+                    ctx.beginPath(); ctx.arc(cx, cy, 12 + ripple, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, ' + (1 - ripple / 46) + ')'; ctx.lineWidth = 2.5; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fillStyle = '#e2e8f0'; ctx.fill();
+                } else if (item.type === 'flowerbox') {
+                    roundRectPath(item.x, item.y, item.w, item.h, 10); ctx.fillStyle = '#78350f'; ctx.fill();
+                    roundRectPath(item.x + 6, item.y + 6, item.w - 12, item.h - 12, 6); ctx.fillStyle = '#16a34a'; ctx.fill();
+                    const blooms = ['#fb7185', '#fbbf24', '#f472b6', '#ffffff'];
+                    for (let bx = item.x + 22; bx < item.x + item.w - 16; bx += 32) {
+                        for (let by = item.y + 18; by < item.y + item.h - 12; by += 26) {
+                            ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fillStyle = blooms[(bx + by) % blooms.length]; ctx.fill();
+                        }
+                    }
+                }
+            });
+        }
+
+        // ====================================================================
+        // CHARACTER RENDERER (WITH SITTING POSE, ACCESSORIES & BUBBLES)
+        // ====================================================================
+        function renderCharacter(p, customScale) {
+            const sc = customScale || 1.0;
+            const pColor = p.color || OUTFIT_COLORS[0];
+            ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sc, sc);
+            if (p.danceTimer > 0) {
+                ctx.rotate(Math.sin(state.time * 18) * 0.25);
+                ctx.translate(0, -Math.abs(Math.sin(state.time * 14)) * 12);
+            }
+
+            ctx.beginPath(); ctx.ellipse(0, p.isSitting ? 16 : 22, 18, 8, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(69, 39, 16, 0.25)'; ctx.fill();
+
+            if (p.isSitting) {
+                ctx.fillStyle = '#1e3a8a';
+                roundRectPath(-14, 4, 11, 14, 5); ctx.fill(); roundRectPath(3, 4, 11, 14, 5); ctx.fill();
+                ctx.fillStyle = '#334155';
+                roundRectPath(-15, 13, 12, 7, 3); ctx.fill(); roundRectPath(3, 13, 12, 7, 3); ctx.fill();
+            } else {
+                const swing = Math.sin(p.walkCycle || 0) * 6;
+                ctx.fillStyle = '#1e3a8a';
+                roundRectPath(-11, 8 + swing * 0.5, 9, 14, 4); ctx.fill(); roundRectPath(2, 8 - swing * 0.5, 9, 14, 4); ctx.fill();
+            }
+
+            roundRectPath(-16, -8, 32, 24, 11); ctx.fillStyle = pColor.hex; ctx.fill();
+            ctx.lineWidth = 2.5; ctx.strokeStyle = pColor.dark; ctx.stroke();
+
+            if (p.waveTimer > 0) {
+                ctx.save(); ctx.translate(16, -4); ctx.rotate(-2.2 + Math.sin(state.time * 18) * 0.45);
+                roundRectPath(-4, -14, 8, 16, 4); ctx.fillStyle = '#fed7aa'; ctx.fill(); ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.beginPath(); ctx.arc(0, -16, 16, 0, Math.PI * 2); ctx.fillStyle = '#fed7aa'; ctx.fill();
+            ctx.lineWidth = 2.5; ctx.strokeStyle = '#9a3412'; ctx.stroke();
+
+            const eyeX = (p.facingX || 0) * 3.5, eyeY = -16 + (p.facingY || 0) * 2;
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(-5 + eyeX, eyeY, 2.3, 0, Math.PI * 2); ctx.arc(5 + eyeX, eyeY, 2.3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.5)';
+            ctx.beginPath(); ctx.arc(-8 + eyeX, eyeY + 3.5, 3, 0, Math.PI * 2); ctx.arc(8 + eyeX, eyeY + 3.5, 3, 0, Math.PI * 2); ctx.fill();
+
+            if (!p.hat || p.hat === 'none') {
+                ctx.beginPath(); ctx.arc(0, -20, 15, Math.PI * 1.05, Math.PI * 1.95); ctx.fillStyle = '#78350f'; ctx.fill();
+            } else if (p.hat === 'cap') {
+                ctx.beginPath(); ctx.arc(0, -21, 15, Math.PI, 0); ctx.fillStyle = '#ef4444'; ctx.fill();
+                roundRectPath(-14, -23, 28, 6, 3); ctx.fillStyle = '#b91c1c'; ctx.fill();
+            } else if (p.hat === 'sunhat') {
+                ctx.beginPath(); ctx.ellipse(0, -22, 24, 6, 0, 0, Math.PI * 2); ctx.fillStyle = '#fde68a'; ctx.fill(); ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, -23, 13, Math.PI, 0); ctx.fillStyle = '#fcd34d'; ctx.fill();
+            } else if (p.hat === 'crown') {
+                ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(-12, -26); ctx.lineTo(-12, -37); ctx.lineTo(-5, -31); ctx.lineTo(0, -39); ctx.lineTo(5, -31); ctx.lineTo(12, -37); ctx.lineTo(12, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
+            } else if (p.hat === 'headphones') {
+                ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.arc(0, -17, 17, Math.PI, 0); ctx.stroke();
+                roundRectPath(-20, -21, 7, 12, 3); ctx.fillStyle = '#38bdf8'; ctx.fill();
+                roundRectPath(13, -21, 7, 12, 3); ctx.fill();
+            }
+
+            ctx.font = '700 12px "Inter", sans-serif'; ctx.textAlign = 'center';
+            const displayName = p.name || 'Player';
+            const tagW = Math.max(54, ctx.measureText(displayName).width + 16);
+            roundRectPath(-tagW / 2, 26, tagW, 20, 8);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'; ctx.fill(); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#1e293b'; ctx.fillText(displayName, 0, 40);
+
+            const bubbleText = p.chatTimer > 0 ? p.chatBubble : (p.emojiTimer > 0 ? p.emojiBubble : null);
+            if (bubbleText) {
+                ctx.font = '700 12px "Inter", sans-serif';
+                const bw = Math.max(46, ctx.measureText(bubbleText).width + 20);
+                roundRectPath(-bw / 2, -68, bw, 26, 12);
+                ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#1e293b'; ctx.fillText(bubbleText, 0, -51);
+            }
+            ctx.restore();
+        }
+
+        // ====================================================================
+        // MAIN LOOP
+        // ====================================================================
+        let lastFrameTime = performance.now();
+        function mainLoop(now) {
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+            update(dt);
+            render();
+            requestAnimationFrame(mainLoop);
+        }
+
+        initLobbyUI();
+        initMobileThumbstick();
+        requestAnimationFrame(mainLoop);
+    </script>
+</body>
+</html>
