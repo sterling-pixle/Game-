@@ -1,0 +1,2403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tower Conquest - Territory Strategy</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #ffffff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    button { font-family: inherit; color: inherit; cursor: pointer; background: transparent; border: none; }
+    .font-display { font-family: 'Fredoka', 'Inter', sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .btn-gloss {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+    .btn-gloss:hover { filter: brightness(1.06); }
+    .btn-gloss:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-online {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+    .btn-online:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-online:active:not(:disabled) { transform: translateY(2px); }
+    .btn-online:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tc-lobby-card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tc-slot {
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+    }
+    .tc-slot.filled { border-style: solid; }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Self-contained utility classes (replaces Tailwind CDN) */
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .inline-block { display: inline-block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .top-0 { top: 0; }
+    .left-0 { left: 0; }
+    .right-0 { right: 0; }
+    .z-20 { z-index: 20; }
+    .z-30 { z-index: 30; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+    .pointer-events-none { pointer-events: none; }
+    .pointer-events-auto { pointer-events: auto; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+
+    .w-full { width: 100%; }
+    .w-4 { width: 1rem; }
+    .w-2\.5 { width: 0.625rem; }
+    .h-full { height: 100%; }
+    .h-4 { height: 1rem; }
+    .h-5 { height: 1.25rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .h-2\.5 { height: 0.625rem; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-lg { max-width: 32rem; }
+    .max-w-xl { max-width: 36rem; }
+    .max-w-6xl { max-width: 72rem; }
+    .max-h-\[85vh\] { max-height: 85vh; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .mx-3 { margin-left: 0.75rem; margin-right: 0.75rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-5 { margin-top: 1.25rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-5 { margin-bottom: 1.25rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+
+    .p-0\.5 { padding: 0.125rem; }
+    .p-1 { padding: 0.25rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-4 { padding: 1rem; }
+    .p-6 { padding: 1.5rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .px-8 { padding-left: 2rem; padding-right: 2rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .pt-2\.5 { padding-top: 0.625rem; }
+    .pt-4 { padding-top: 1rem; }
+
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-x-4 { column-gap: 1rem; }
+    .gap-y-1\.5 { row-gap: 0.375rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+
+    .rounded { border-radius: 0.25rem; }
+    .rounded-sm { border-radius: 0.125rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-3xl { border-radius: 1.5rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .border { border: 1px solid transparent; }
+    .border-2 { border: 2px solid transparent; }
+    .border-t { border-top: 1px solid transparent; }
+    .border-white\/10 { border-color: rgba(255,255,255,0.10); }
+    .border-white\/15 { border-color: rgba(255,255,255,0.15); }
+    .border-sky-400 { border-color: #38bdf8; }
+    .border-rose-400 { border-color: #fb7185; }
+    .border-rose-400\/30 { border-color: rgba(251,113,133,0.3); }
+    .border-emerald-400 { border-color: #34d399; }
+    .border-emerald-400\/20 { border-color: rgba(52,211,153,0.2); }
+    .border-emerald-400\/30 { border-color: rgba(52,211,153,0.3); }
+    .border-amber-300 { border-color: #fcd34d; }
+    .border-amber-400\/30 { border-color: rgba(251,191,36,0.3); }
+    .border-indigo-400\/30 { border-color: rgba(129,140,248,0.3); }
+    .border-indigo-400\/40 { border-color: rgba(129,140,248,0.4); }
+
+    .bg-slate-950\/65 { background-color: rgba(2,6,23,0.65); }
+    .bg-slate-950\/75 { background-color: rgba(2,6,23,0.75); }
+    .bg-slate-950\/90 { background-color: rgba(2,6,23,0.90); }
+    .bg-slate-900 { background-color: #0f172a; }
+    .bg-slate-900\/70 { background-color: rgba(15,23,42,0.70); }
+    .bg-slate-800 { background-color: #1e293b; }
+    .bg-slate-800\/70 { background-color: rgba(30,41,59,0.70); }
+    .bg-slate-800\/90 { background-color: rgba(30,41,59,0.90); }
+    .hover\:bg-slate-700:hover { background-color: #334155; }
+    .bg-slate-300 { background-color: #cbd5e1; }
+    .bg-indigo-600 { background-color: #4f46e5; }
+    .hover\:bg-indigo-500:hover { background-color: #6366f1; }
+    .bg-sky-400 { background-color: #38bdf8; }
+    .bg-sky-500\/20 { background-color: rgba(14,165,233,0.2); }
+    .bg-sky-500\/25 { background-color: rgba(14,165,233,0.25); }
+    .bg-rose-400 { background-color: #fb7185; }
+    .bg-rose-500\/20 { background-color: rgba(244,63,94,0.2); }
+    .bg-rose-500\/25 { background-color: rgba(244,63,94,0.25); }
+    .bg-emerald-500\/20 { background-color: rgba(16,185,129,0.2); }
+    .bg-emerald-500\/25 { background-color: rgba(16,185,129,0.25); }
+    .bg-amber-400 { background-color: #fbbf24; }
+    .bg-amber-400\/15 { background-color: rgba(251,191,36,0.15); }
+    .bg-amber-500 { background-color: #f59e0b; }
+    .bg-amber-500\/15 { background-color: rgba(245,158,11,0.15); }
+    .bg-gradient-to-b.from-emerald-400.to-emerald-600 {
+      background-image: linear-gradient(to bottom, #34d399, #059669);
+    }
+
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-white { color: #ffffff; }
+    .text-white\/30 { color: rgba(255,255,255,0.3); }
+    .text-slate-200 { color: #e2e8f0; }
+    .text-slate-300 { color: #cbd5e1; }
+    .text-slate-400 { color: #94a3b8; }
+    .text-slate-950 { color: #020617; }
+    .text-sky-200\/90 { color: rgba(186,230,253,0.9); }
+    .text-sky-300 { color: #7dd3fc; }
+    .text-sky-400 { color: #38bdf8; }
+    .text-rose-300 { color: #fda4af; }
+    .text-rose-400 { color: #fb7185; }
+    .text-emerald-300 { color: #6ee7b7; }
+    .text-amber-300 { color: #fcd34d; }
+    .hover\:text-white:hover { color: #ffffff; }
+
+    .text-\[11px\] { font-size: 11px; line-height: 1.3; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+    .text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .list-decimal { list-style-type: decimal; }
+    .list-inside { list-style-position: inside; }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.55); }
+    .shadow-inner { box-shadow: inset 0 2px 4px 0 rgba(0,0,0,0.25); }
+    .drop-shadow { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
+    .backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    .transition { transition: all 0.15s ease; }
+
+    .hidden.md\:flex { display: none; }
+    @media (min-width: 640px) {
+      .sm\:p-8 { padding: 2rem; }
+      .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+      .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+      .sm\:text-5xl { font-size: 3rem; line-height: 1; }
+      .sm\:text-xs { font-size: 0.75rem; line-height: 1rem; }
+      .sm\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .sm\:flex-row { flex-direction: row; }
+    }
+    @media (min-width: 768px) {
+      .hidden.md\:flex { display: flex; }
+      .md\:hidden { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-white overflow-hidden">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Minimal Top HUD -->
+  <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 pt-2.5 flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2 max-w-6xl mx-auto w-full">
+      <!-- Left: Level & Mode -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button id="btnMenu" class="btn-gloss bg-slate-800/90 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-white/15">
+          Menu
+        </button>
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2">
+          <span id="hudLevel" class="font-display text-sm sm:text-base text-amber-300 font-bold">Level 1</span>
+          <span class="text-white/30">•</span>
+          <span id="hudMode" class="text-[11px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider">1P vs AI</span>
+        </div>
+      </div>
+
+      <!-- Center: Dominance Bar (Desktop) -->
+      <div class="hidden md:flex flex-1 max-w-md mx-3 glass-panel p-1 rounded-full h-5 items-center overflow-hidden shadow-inner">
+        <div id="domBarDesktop" class="w-full h-full flex rounded-full overflow-hidden"></div>
+      </div>
+
+      <!-- Right: Controls -->
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button id="btnSplitToggle" class="hidden btn-gloss bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold border border-indigo-400/30" title="Toggle Shared / Split View">
+          Shared
+        </button>
+        <button id="btnSound" class="btn-gloss bg-slate-800/90 hover:bg-slate-700 text-white p-2 rounded-xl border border-white/15" title="Toggle Sound">
+          <svg id="iconSoundOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+          </svg>
+          <svg id="iconSoundOff" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+          </svg>
+        </button>
+        <button id="btnPause" class="btn-gloss bg-slate-800/90 hover:bg-slate-700 text-white p-2 rounded-xl border border-white/15" title="Pause">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="5" width="4" height="14" rx="1.5"/>
+            <rect x="14" y="5" width="4" height="14" rx="1.5"/>
+          </svg>
+        </button>
+        <button id="btnRestart" class="btn-gloss bg-slate-800/90 hover:bg-slate-700 text-white p-2 rounded-xl border border-white/15" title="Restart Level">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.49 9A9 9 0 005.64 5.64L4 9m16 6l-1.64 3.36A9 9 0 013.51 15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dominance Bar -->
+    <div class="md:hidden w-full max-w-md mx-auto glass-panel p-0.5 rounded-full h-3.5 overflow-hidden">
+      <div id="domBarMobile" class="w-full h-full flex rounded-full overflow-hidden"></div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="titleOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-xl rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/15 text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+        Asset-Ready Strategy Engine
+      </div>
+      <h1 class="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white drop-shadow mb-2">
+        Tower <span class="text-sky-400">Con</span><span class="text-rose-400">quest</span>
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base mb-5 max-w-md mx-auto">
+        Drag between towers to build troop lanes. Swipe across your own lanes to cut them. Capture <span class="text-amber-300 font-semibold">Tank Factories</span> and dominate the map!
+      </p>
+
+      <!-- Mode Selection -->
+      <div class="grid grid-cols-3 gap-2.5 mb-5">
+        <button id="mode1P" class="btn-gloss p-3 rounded-2xl border-2 border-sky-400 bg-sky-500/25 text-left transition">
+          <div class="font-display text-base sm:text-lg text-white flex items-center gap-1.5">
+            <span>1 Player</span>
+          </div>
+          <div class="text-[11px] text-sky-200/90 mt-0.5">Blue vs Smart AI</div>
+        </button>
+        <button id="mode2P" class="btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition">
+          <div class="font-display text-base sm:text-lg text-white flex items-center gap-1.5">
+            <span>2 Players</span>
+          </div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Blue vs Red</div>
+        </button>
+        <button id="mode3P" class="btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition">
+          <div class="font-display text-base sm:text-lg text-white flex items-center gap-1.5">
+            <span>3 Players</span>
+          </div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Blue • Red • Green</div>
+        </button>
+      </div>
+
+      <!-- 2P View Option -->
+      <div id="twoPlayerOptions" class="hidden mb-5 p-3 rounded-2xl bg-slate-900/70 border border-white/10">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">2-Player Camera View</div>
+        <div class="flex gap-2 justify-center">
+          <button id="viewShared" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-400/40">Shared Map</button>
+          <button id="viewSplit" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-white/10">Split Screen (Tabletop)</button>
+        </div>
+      </div>
+
+      <!-- 3P Hint -->
+      <div id="threePlayerOptions" class="hidden mb-5 p-3 rounded-2xl bg-slate-900/70 border border-emerald-400/20">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">3-Player Local (Shared Map)</div>
+        <div class="flex flex-wrap justify-center gap-2 text-[11px] text-slate-300">
+          <span class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold">P1 Blue</span>
+          <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">P2 Red</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">P3 Green</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-bold">AI Yellow (Lv.6)</span>
+        </div>
+      </div>
+
+      <!-- Level Selector Grid -->
+      <div class="mb-6">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Select Level</div>
+        <div id="levelGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+      </div>
+
+      <!-- Start Button + Online Lobby + Assets Info -->
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btnPlay" class="btn-gloss flex-1 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-display font-bold text-xl py-3.5 px-6 rounded-2xl">
+          PLAY LOCAL
+        </button>
+        <button id="btnOnline" class="btn-online flex-1 text-slate-950 font-display font-bold text-lg py-3.5 px-6 rounded-2xl">
+          ONLINE (2–3P)
+        </button>
+        <button id="btnAssetsInfo" class="btn-gloss bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm py-3.5 px-4 rounded-2xl border border-white/15">
+          Assets
+        </button>
+      </div>
+
+      <!-- Quick Legend -->
+      <div class="mt-5 pt-4 border-t border-white/10 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Drag to Connect</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Swipe Line to Cut</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span> Double-Tap: Surge!</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300 inline-block"></span> Lv2 (15+): 2 Lanes</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> Lv3 (35+): 3 Lanes</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / End Modal -->
+  <div id="endModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl border border-white/15">
+      <div id="endBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2"></div>
+      <h2 id="endTitle" class="font-display text-3xl font-bold text-white mb-2">Victory!</h2>
+      <p id="endSubtitle" class="text-slate-300 text-sm mb-6">All enemy towers captured.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btnEndPrimary" class="btn-gloss w-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-display font-bold text-lg py-3 rounded-2xl">
+          Next Level
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btnEndRetry" class="btn-gloss bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm py-2.5 rounded-2xl border border-white/15">
+            Restart
+          </button>
+          <button id="btnEndMenu" class="btn-gloss bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm py-2.5 rounded-2xl border border-white/15">
+            Menu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Online Lobby Browser & Room Modal (Uses Clubhouse PostMessage Bridge) -->
+  <div id="onlineModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-xl rounded-3xl p-6 shadow-2xl border border-white/15 max-h-[85vh] overflow-y-auto">
+      <!-- Browser View -->
+      <div id="tcViewBrowser">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-sky-300">ONLINE LOBBIES</h2>
+            <p id="tcConnHint" class="text-xs text-slate-400">Play 2–3 player Tower Conquest online across devices.</p>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnTcBack" class="btn-gloss bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-bold border border-white/15">Back</button>
+            <button id="btnTcCreate" class="btn-online text-slate-950 px-4 py-2 rounded-xl text-xs font-bold uppercase">+ Host</button>
+          </div>
+        </div>
+        <div id="tcLobbyList" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Active Lobby Room View -->
+      <div id="tcViewRoom" class="hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-2xl font-bold text-white">SQUAD LOBBY (2–3 PLAYERS)</h2>
+          <button id="btnTcLeave" class="btn-gloss bg-slate-800 hover:bg-slate-700 text-rose-300 px-3 py-1.5 rounded-xl text-xs font-bold border border-white/15">Leave</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          <div id="tcSlot0" class="tc-slot filled border-sky-400">
+            <div class="text-[11px] font-bold text-sky-400 uppercase">P1 Blue (Host)</div>
+            <div id="tcSlot0Name" class="font-display text-base text-white mt-0.5">Host</div>
+          </div>
+          <div id="tcSlot1" class="tc-slot">
+            <div class="text-[11px] font-bold text-rose-400 uppercase">P2 Red</div>
+            <div id="tcSlot1Name" class="font-display text-base text-slate-400 mt-0.5">Waiting...</div>
+          </div>
+          <div id="tcSlot2" class="tc-slot">
+            <div class="text-[11px] font-bold text-emerald-300 uppercase">P3 Green</div>
+            <div id="tcSlot2Name" class="font-display text-base text-slate-400 mt-0.5">Optional</div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-2 p-3 rounded-2xl bg-slate-900/70 border border-white/10">
+          <div id="tcRoomStatus" class="text-xs font-semibold text-amber-300">Waiting for a 2nd player to join...</div>
+          <button id="btnTcStart" disabled class="btn-online text-slate-950 font-display font-bold text-sm px-6 py-2.5 rounded-xl">WAITING...</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assets Info Modal -->
+  <div id="assetsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-white/15 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-2xl font-bold text-amber-300">Swapping In Custom Graphics</h2>
+        <button id="btnCloseAssets" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+      </div>
+      <p class="text-slate-300 text-sm mb-3">
+        This game is built with an <strong>Asset-Ready Renderer</strong>. Right now it draws crisp procedural Canvas shapes. To plug in your own PNG sprites hosted on <strong>GitHub Pages</strong>:
+      </p>
+      <ol class="text-slate-300 text-sm list-decimal list-inside space-y-1.5 mb-4">
+        <li>Upload your PNGs (e.g., from Kenney or itch.io) to a public GitHub repo and enable <strong>GitHub Pages</strong>.</li>
+        <li>Open this HTML file and find <code class="text-sky-300 bg-slate-900 px-1.5 py-0.5 rounded">ASSET_CONFIG</code> near the top of the script.</li>
+        <li>Replace any <code class="text-rose-300 bg-slate-900 px-1.5 py-0.5 rounded">null</code> value with your raw/Pages URL string.</li>
+      </ol>
+      <pre class="bg-slate-950/90 border border-white/10 rounded-xl p-3 text-xs text-emerald-300 overflow-x-auto mb-4">const ASSET_CONFIG = {
+  towerBlue: "https://you.github.io/game/tower_blue.png",
+  towerRed: "https://you.github.io/game/tower_red.png",
+  towerGreen: null,
+  towerYellow: null,
+  towerNeutral: null,
+  factory: null,
+  fort: null,
+  soldier: null,
+  tank: null,
+  background: null
+};</pre>
+      <p class="text-xs text-slate-400 mb-4">
+        Any slot left as <code class="text-slate-200">null</code> automatically falls back to the procedural graphics, and any failed image URL also falls back gracefully without breaking the game.
+      </p>
+      <button id="btnCloseAssetsBottom" class="btn-gloss w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-2xl">
+        Got it
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       ASSET_CONFIG — PASTE YOUR GITHUB PAGES / PUBLIC PNG URLs HERE LATER
+       Leave any key as `null` to use the built-in procedural Canvas renderer.
+       ========================================================================= */
+    const ASSET_CONFIG = {
+      towerBlue: null,     // e.g., "https://username.github.io/repo/assets/tower_blue.png"
+      towerRed: null,      // e.g., "https://username.github.io/repo/assets/tower_red.png"
+      towerGreen: null,    // e.g., "https://username.github.io/repo/assets/tower_green.png"
+      towerYellow: null,   // e.g., "https://username.github.io/repo/assets/tower_yellow.png"
+      towerNeutral: null,  // e.g., "https://username.github.io/repo/assets/tower_neutral.png"
+      factory: null,       // Tank factory overlay/building sprite
+      fort: null,          // Bastion/Fort defensive node sprite
+      soldier: null,       // Infantry unit sprite (drawn rotated toward travel direction)
+      tank: null,          // Tank unit sprite (drawn rotated toward travel direction)
+      background: null     // Optional tiled/stretched terrain background texture
+    };
+
+    /* =========================================================================
+       MULTIPLAYER_CONFIG — FUTURE ONLINE MULTIPLAYER ADAPTER HOOK
+       All player & AI actions flow through `GameNetworkAdapter.sendCommand()`.
+       To add WebSockets / WebRTC / Firebase later:
+         1. Create a class implementing `sendCommand(cmd)` & `onCommand(cb)`.
+         2. Swap `new LocalLoopbackAdapter()` in `GameEngine` for your adapter.
+         3. Use `engine.getSnapshot()` / `engine.applySnapshot()` for sync!
+       ========================================================================= */
+    const MULTIPLAYER_CONFIG = {
+      enabled: false,
+      adapterType: 'local-loopback', // 'local-loopback' | 'websocket' | 'webrtc' | 'firebase'
+      serverUrl: null,
+      roomId: null,
+      localPlayerId: 'blue',
+      fixedTickRate: 60
+    };
+
+    class GameNetworkAdapter {
+      constructor() { this.handlers = []; }
+      onCommand(cb) { this.handlers.push(cb); }
+      emitLocal(cmd) { for (const h of this.handlers) h(cmd); }
+      sendCommand(_cmd) { throw new Error('sendCommand() must be implemented by adapter subclass'); }
+    }
+
+    class LocalLoopbackAdapter extends GameNetworkAdapter {
+      sendCommand(cmd) {
+        // Immediate deterministic loopback (no network latency)
+        this.emitLocal(cmd);
+      }
+    }
+
+    // Asset Loader with graceful fallback to procedural rendering
+    const LOADED_ASSETS = {};
+    (function preloadAssets() {
+      for (const [key, url] of Object.entries(ASSET_CONFIG)) {
+        if (!url || typeof url !== 'string') continue;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { LOADED_ASSETS[key] = img; };
+        img.onerror = () => { console.warn(`Asset failed to load (${key}):`, url); };
+        img.src = url;
+      }
+    })();
+
+    /* =========================================================================
+       FACTIONS & PALETTE
+       ========================================================================= */
+    const FACTIONS = {
+      neutral: { name: 'Neutral', main: '#94a3b8', light: '#cbd5e1', dark: '#475569', glow: 'rgba(148,163,184,0.35)', lane: 'rgba(148,163,184,0.45)', assetKey: 'towerNeutral' },
+      blue:    { name: 'Blue',    main: '#3b82f6', light: '#60a5fa', dark: '#1d4ed8', glow: 'rgba(59,130,246,0.55)',  lane: 'rgba(59,130,246,0.68)',  assetKey: 'towerBlue' },
+      red:     { name: 'Red',     main: '#ef4444', light: '#f87171', dark: '#b91c1c', glow: 'rgba(239,68,68,0.55)',   lane: 'rgba(239,68,68,0.68)',   assetKey: 'towerRed' },
+      green:   { name: 'Green',   main: '#22c55e', light: '#4ade80', dark: '#15803d', glow: 'rgba(34,197,94,0.55)',   lane: 'rgba(34,197,94,0.68)',   assetKey: 'towerGreen' },
+      yellow:  { name: 'Yellow',  main: '#eab308', light: '#facc15', dark: '#a16207', glow: 'rgba(234,179,8,0.55)',   lane: 'rgba(234,179,8,0.68)',   assetKey: 'towerYellow' }
+    };
+
+    /* =========================================================================
+       HAND-CRAFTED LEVELS (Coordinates in normalized 1000 x 620 logical world)
+       Tower types: 'standard' | 'factory' | 'fort'
+       ========================================================================= */
+    const WORLD_W = 1000;
+    const WORLD_H = 620;
+
+    const LEVELS = [
+      {
+        name: 'First Skirmish',
+        subtitle: 'Blue vs Red • Learn to connect & cut lanes',
+        aiSpeed: 0.72,
+        aiAggression: 0.55,
+        factions: ['blue', 'red'],
+        towers: [
+          { x: 150, y: 310, owner: 'blue', count: 16, type: 'standard' },
+          { x: 310, y: 180, owner: 'neutral', count: 6, type: 'standard' },
+          { x: 310, y: 440, owner: 'neutral', count: 6, type: 'standard' },
+          { x: 500, y: 310, owner: 'neutral', count: 10, type: 'standard' },
+          { x: 690, y: 180, owner: 'neutral', count: 6, type: 'standard' },
+          { x: 690, y: 440, owner: 'neutral', count: 6, type: 'standard' },
+          { x: 850, y: 310, owner: 'red', count: 14, type: 'standard' }
+        ]
+      },
+      {
+        name: 'Twin Fronts',
+        subtitle: 'Tank Factory introduced in the center!',
+        aiSpeed: 0.85,
+        aiAggression: 0.65,
+        factions: ['blue', 'red'],
+        towers: [
+          { x: 130, y: 200, owner: 'blue', count: 15, type: 'standard' },
+          { x: 130, y: 420, owner: 'blue', count: 12, type: 'standard' },
+          { x: 320, y: 310, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 500, y: 140, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 500, y: 310, owner: 'neutral', count: 12, type: 'factory' },
+          { x: 500, y: 480, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 680, y: 310, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 870, y: 200, owner: 'red', count: 14, type: 'standard' },
+          { x: 870, y: 420, owner: 'red', count: 12, type: 'standard' }
+        ]
+      },
+      {
+        name: 'Three-Way War',
+        subtitle: 'Blue vs Red vs Green!',
+        aiSpeed: 0.88,
+        aiAggression: 0.68,
+        factions: ['blue', 'red', 'green'],
+        towers: [
+          { x: 150, y: 470, owner: 'blue', count: 18, type: 'standard' },
+          { x: 260, y: 350, owner: 'neutral', count: 7, type: 'standard' },
+          { x: 850, y: 470, owner: 'red', count: 16, type: 'standard' },
+          { x: 740, y: 350, owner: 'neutral', count: 7, type: 'standard' },
+          { x: 500, y: 110, owner: 'green', count: 16, type: 'standard' },
+          { x: 500, y: 250, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 500, y: 375, owner: 'neutral', count: 14, type: 'factory' },
+          { x: 350, y: 490, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 650, y: 490, owner: 'neutral', count: 8, type: 'standard' }
+        ]
+      },
+      {
+        name: 'Industrial Valley',
+        subtitle: 'Multiple Tank Factories & choke points',
+        aiSpeed: 0.96,
+        aiAggression: 0.72,
+        factions: ['blue', 'red'],
+        towers: [
+          { x: 120, y: 310, owner: 'blue', count: 20, type: 'standard' },
+          { x: 270, y: 150, owner: 'neutral', count: 10, type: 'factory' },
+          { x: 270, y: 470, owner: 'neutral', count: 10, type: 'factory' },
+          { x: 430, y: 310, owner: 'neutral', count: 12, type: 'fort' },
+          { x: 570, y: 310, owner: 'neutral', count: 12, type: 'fort' },
+          { x: 730, y: 150, owner: 'neutral', count: 10, type: 'factory' },
+          { x: 730, y: 470, owner: 'neutral', count: 10, type: 'factory' },
+          { x: 880, y: 310, owner: 'red', count: 20, type: 'standard' }
+        ]
+      },
+      {
+        name: 'Bastion Ring',
+        subtitle: 'High-defense Forts guarding the core Factory',
+        aiSpeed: 1.02,
+        aiAggression: 0.75,
+        factions: ['blue', 'red', 'green'],
+        towers: [
+          { x: 120, y: 310, owner: 'blue', count: 20, type: 'standard' },
+          { x: 880, y: 180, owner: 'red', count: 18, type: 'standard' },
+          { x: 880, y: 440, owner: 'green', count: 18, type: 'standard' },
+          { x: 500, y: 310, owner: 'neutral', count: 16, type: 'factory' },
+          { x: 350, y: 200, owner: 'neutral', count: 14, type: 'fort' },
+          { x: 350, y: 420, owner: 'neutral', count: 14, type: 'fort' },
+          { x: 650, y: 200, owner: 'neutral', count: 14, type: 'fort' },
+          { x: 650, y: 420, owner: 'neutral', count: 14, type: 'fort' },
+          { x: 500, y: 105, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 500, y: 515, owner: 'neutral', count: 8, type: 'standard' }
+        ]
+      },
+      {
+        name: 'Grand Conquest',
+        subtitle: '4-Faction Chaos: Blue, Red, Green & Yellow!',
+        aiSpeed: 1.08,
+        aiAggression: 0.78,
+        factions: ['blue', 'red', 'green', 'yellow'],
+        towers: [
+          { x: 125, y: 125, owner: 'blue', count: 22, type: 'standard' },
+          { x: 875, y: 125, owner: 'red', count: 20, type: 'standard' },
+          { x: 125, y: 495, owner: 'green', count: 20, type: 'standard' },
+          { x: 875, y: 495, owner: 'yellow', count: 20, type: 'standard' },
+          { x: 310, y: 170, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 690, y: 170, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 310, y: 450, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 690, y: 450, owner: 'neutral', count: 8, type: 'standard' },
+          { x: 500, y: 155, owner: 'neutral', count: 12, type: 'fort' },
+          { x: 500, y: 465, owner: 'neutral', count: 12, type: 'fort' },
+          { x: 310, y: 310, owner: 'neutral', count: 12, type: 'factory' },
+          { x: 690, y: 310, owner: 'neutral', count: 12, type: 'factory' },
+          { x: 500, y: 310, owner: 'neutral', count: 15, type: 'factory' }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       PROCEDURAL WEB AUDIO ENGINE
+       ========================================================================= */
+    const Sound = {
+      ctx: null,
+      muted: false,
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      playTone(freqStart, freqEnd, duration, type = 'sine', vol = 0.08) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      connect() { this.playTone(320, 580, 0.09, 'triangle', 0.09); },
+      cut()     { this.playTone(460, 180, 0.08, 'sawtooth', 0.05); },
+      clash()   { this.playTone(150, 65, 0.06, 'square', 0.03); },
+      capture() {
+        if (this.muted || !this.ctx) return;
+        this.playTone(392, 523, 0.12, 'triangle', 0.09);
+        setTimeout(() => this.playTone(523, 784, 0.18, 'triangle', 0.08), 75);
+      },
+      victory() {
+        if (this.muted || !this.ctx) return;
+        [392, 523, 659, 784].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, f * 1.02, 0.22, 'triangle', 0.09), i * 110);
+        });
+      },
+      defeat() {
+        if (this.muted || !this.ctx) return;
+        [330, 294, 261, 196].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, f * 0.96, 0.24, 'sawtooth', 0.05), i * 130);
+        });
+      }
+    };
+
+    /* =========================================================================
+       GAME STATE & DOM REFERENCES
+       ========================================================================= */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let state = {
+      screen: 'title', // 'title' | 'playing' | 'paused' | 'ended'
+      mode: '1p',      // '1p' | '2p' | '3p'
+      splitView: false,
+      levelIdx: 0,
+      tick: 0,
+      towers: [],
+      lanes: [],
+      units: [],
+      particles: [],
+      floatTexts: [],
+      shockwaves: [],
+      shakeTime: 0,
+      shakeMag: 0,
+      time: 0,
+      aiTimer: 0,
+      lastTime: 0,
+      lastTap: { towerId: -1, time: 0 }
+    };
+
+
+    /* =========================================================================
+       CLUBHOUSE ONLINE MULTIPLAYER BRIDGE (2–3 Players)
+       Uses the same postMessage pattern as Deadzone Duo:
+         dz_iframe_ready / dz_context_and_lobbies / dz_upsert_lobby /
+         dz_remove_lobby / dz_send_to_peer / dz_net_packet
+       Host runs the authoritative simulation and broadcasts snapshots.
+       Guests send CONNECT_ROAD / CUT_ROAD / SURGE_TOWER commands to the Host.
+       ========================================================================= */
+    const tcNet = {
+      online: false,
+      role: 'host',           // 'host' | 'guest'
+      localFaction: 'blue',   // 'blue' | 'red' | 'green'
+      localPlayer: {
+        id: 'tc-local-' + Math.random().toString(36).slice(2, 7),
+        name: 'Player 1',
+        color: '#3b82f6'
+      },
+      isConnected: false,
+      onlineCount: 1,
+      lobbies: [],
+      currentLobbyId: null,
+      hostId: null,
+      guestIds: [],
+      lastSnapAt: 0
+    };
+
+    function tcPost(msg) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(msg, '*');
+      }
+    }
+
+    function tcGetGuests(lobby) {
+      if (!lobby) return [];
+      if (Array.isArray(lobby.guests) && lobby.guests.length > 0) return lobby.guests;
+      if (lobby.guestId) return [{ id: lobby.guestId, name: lobby.guestName || 'P2', color: lobby.guestColor || '#ef4444' }];
+      return [];
+    }
+
+    function tcGetCurrentLobby() {
+      return tcNet.lobbies.find(l => l.lobbyId === tcNet.currentLobbyId) || null;
+    }
+
+    function tcRenderBrowser() {
+      const list = document.getElementById('tcLobbyList');
+      const hint = document.getElementById('tcConnHint');
+      hint.textContent = tcNet.isConnected
+        ? `Connected as ${tcNet.localPlayer.name} (${tcNet.onlineCount} online). Host or join a 2–3 player match!`
+        : `Standalone mode (${tcNet.localPlayer.name}). Open inside The Sunlit Clubhouse to play online!`;
+
+      if (tcNet.lobbies.length === 0) {
+        list.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 border border-white/10 rounded-xl bg-slate-900/70">No open Tower Conquest lobbies yet. Click <span class="text-sky-300 font-bold">+ Host</span> to create one!</div>`;
+        return;
+      }
+
+      list.innerHTML = '';
+      for (const l of tcNet.lobbies) {
+        const guests = tcGetGuests(l);
+        const count = 1 + guests.length;
+        const maxP = l.maxPlayers || 3;
+        const isFull = count >= maxP || l.status === 'playing';
+        const isMine = l.hostId === tcNet.localPlayer.id;
+        const row = document.createElement('div');
+        row.className = 'tc-lobby-card';
+        row.innerHTML = `
+          <div>
+            <div class="font-display text-base font-bold text-white">${(l.hostName || 'Host')}'s Match <span class="text-xs text-sky-300 font-semibold">${count}/${maxP}</span></div>
+            <div class="text-[11px] text-slate-400">${l.status === 'playing' ? 'In Progress' : 'Open Lobby'}</div>
+          </div>
+          ${(isFull || isMine)
+            ? `<button disabled class="btn-online text-slate-950 px-4 py-1.5 rounded-xl text-xs font-bold">${isMine ? 'Yours' : 'Full'}</button>`
+            : `<button data-join="${l.lobbyId}" class="tc-join-btn btn-online text-slate-950 px-4 py-1.5 rounded-xl text-xs font-bold">Join</button>`}
+        `;
+        list.appendChild(row);
+      }
+      list.querySelectorAll('.tc-join-btn').forEach(btn => {
+        btn.onclick = () => tcJoinLobby(btn.getAttribute('data-join'));
+      });
+    }
+
+    function tcRenderRoom() {
+      const lobby = tcGetCurrentLobby();
+      if (!lobby) return;
+      const isHost = lobby.hostId === tcNet.localPlayer.id;
+      const guests = tcGetGuests(lobby);
+
+      document.getElementById('tcSlot0Name').textContent = lobby.hostName || 'Host';
+      const s1 = document.getElementById('tcSlot1');
+      const s2 = document.getElementById('tcSlot2');
+
+      if (guests[0]) {
+        s1.className = 'tc-slot filled border-rose-400';
+        document.getElementById('tcSlot1Name').textContent = guests[0].name || 'P2';
+        document.getElementById('tcSlot1Name').className = 'font-display text-base text-white mt-0.5';
+      } else {
+        s1.className = 'tc-slot';
+        document.getElementById('tcSlot1Name').textContent = 'Waiting...';
+        document.getElementById('tcSlot1Name').className = 'font-display text-base text-slate-400 mt-0.5';
+      }
+
+      if (guests[1]) {
+        s2.className = 'tc-slot filled border-emerald-400';
+        document.getElementById('tcSlot2Name').textContent = guests[1].name || 'P3';
+        document.getElementById('tcSlot2Name').className = 'font-display text-base text-white mt-0.5';
+      } else {
+        s2.className = 'tc-slot';
+        document.getElementById('tcSlot2Name').textContent = 'Optional';
+        document.getElementById('tcSlot2Name').className = 'font-display text-base text-slate-400 mt-0.5';
+      }
+
+      const count = 1 + guests.length;
+      const statusEl = document.getElementById('tcRoomStatus');
+      const startBtn = document.getElementById('btnTcStart');
+      if (count >= 2 && isHost) {
+        statusEl.textContent = `${count}/3 ready! Press Start to launch.`;
+        startBtn.disabled = false;
+        startBtn.textContent = `START (${count}P)`;
+      } else if (count >= 2) {
+        statusEl.textContent = `Joined ${lobby.hostName}'s match (${count}/3). Waiting for host...`;
+        startBtn.disabled = true;
+        startBtn.textContent = 'WAITING...';
+      } else {
+        statusEl.textContent = 'Waiting for a 2nd player to join...';
+        startBtn.disabled = true;
+        startBtn.textContent = 'WAITING...';
+      }
+    }
+
+    function tcCreateLobby() {
+      const lobbyId = 'tc-lobby-' + tcNet.localPlayer.id + '-' + Date.now().toString(36);
+      const lobby = {
+        lobbyId,
+        hostId: tcNet.localPlayer.id,
+        hostName: tcNet.localPlayer.name,
+        hostColor: tcNet.localPlayer.color,
+        guests: [],
+        maxPlayers: 3,
+        status: 'open',
+        game: 'tower-conquest'
+      };
+      tcNet.online = true;
+      tcNet.role = 'host';
+      tcNet.localFaction = 'blue';
+      tcNet.currentLobbyId = lobbyId;
+      tcNet.hostId = lobby.hostId;
+      tcNet.guestIds = [];
+      tcNet.lobbies = tcNet.lobbies.filter(l => l.hostId !== tcNet.localPlayer.id);
+      tcNet.lobbies.push(lobby);
+      tcPost({ type: 'dz_upsert_lobby', lobby, announce: true });
+      document.getElementById('tcViewBrowser').classList.add('hidden');
+      document.getElementById('tcViewRoom').classList.remove('hidden');
+      tcRenderRoom();
+    }
+
+    function tcJoinLobby(lobbyId) {
+      const lobby = tcNet.lobbies.find(l => l.lobbyId === lobbyId && l.status === 'open');
+      if (!lobby) return;
+      tcNet.online = true;
+      tcNet.role = 'guest';
+      tcNet.currentLobbyId = lobbyId;
+      tcNet.hostId = lobby.hostId;
+      if (!Array.isArray(lobby.guests)) lobby.guests = tcGetGuests(lobby);
+      lobby.guests.push({ id: tcNet.localPlayer.id, name: tcNet.localPlayer.name, color: tcNet.localPlayer.color });
+      tcPost({
+        type: 'dz_send_to_peer',
+        targetId: lobby.hostId,
+        payload: {
+          type: 'tc_join',
+          lobbyId,
+          guestId: tcNet.localPlayer.id,
+          guestName: tcNet.localPlayer.name,
+          guestColor: tcNet.localPlayer.color
+        }
+      });
+      document.getElementById('tcViewBrowser').classList.add('hidden');
+      document.getElementById('tcViewRoom').classList.remove('hidden');
+      tcRenderRoom();
+    }
+
+    function tcLeaveLobby() {
+      const lobby = tcGetCurrentLobby();
+      if (lobby) {
+        if (lobby.hostId === tcNet.localPlayer.id) {
+          tcNet.lobbies = tcNet.lobbies.filter(l => l.lobbyId !== lobby.lobbyId);
+          tcPost({ type: 'dz_remove_lobby', lobbyId: lobby.lobbyId });
+        } else {
+          tcPost({
+            type: 'dz_send_to_peer',
+            targetId: lobby.hostId,
+            payload: { type: 'tc_leave', lobbyId: lobby.lobbyId, guestId: tcNet.localPlayer.id }
+          });
+        }
+      }
+      tcNet.currentLobbyId = null;
+      tcNet.online = false;
+      document.getElementById('tcViewRoom').classList.add('hidden');
+      document.getElementById('tcViewBrowser').classList.remove('hidden');
+      tcRenderBrowser();
+    }
+
+    function tcStartOnlineMatch() {
+      const lobby = tcGetCurrentLobby();
+      if (!lobby || lobby.hostId !== tcNet.localPlayer.id) return;
+      const guests = tcGetGuests(lobby);
+      if (guests.length === 0) return;
+
+      lobby.status = 'playing';
+      const playerCount = 1 + guests.length;
+      state.mode = playerCount === 3 ? '3p' : '2p';
+      state.splitView = false;
+      tcNet.online = true;
+      tcNet.role = 'host';
+      tcNet.localFaction = 'blue';
+      tcNet.guestIds = guests.map(g => g.id);
+
+      const factions = ['blue', 'red', 'green'];
+      const assignments = { [lobby.hostId]: 'blue' };
+      guests.forEach((g, idx) => { assignments[g.id] = factions[idx + 1]; });
+
+      tcPost({ type: 'dz_upsert_lobby', lobby, announce: false });
+      loadLevel(state.levelIdx);
+      const snap = getSnapshot();
+
+      guests.forEach(g => {
+        tcPost({
+          type: 'dz_send_to_peer',
+          targetId: g.id,
+          payload: {
+            type: 'tc_start',
+            lobbyId: lobby.lobbyId,
+            mode: state.mode,
+            levelIdx: state.levelIdx,
+            assignments,
+            snapshot: snap
+          }
+        });
+      });
+
+      document.getElementById('onlineModal').classList.add('hidden');
+      titleOverlay.classList.add('hidden');
+      hud.classList.remove('hidden');
+      hudMode.textContent = `Online ${playerCount}P (${tcNet.localFaction.toUpperCase()})`;
+      state.screen = 'playing';
+    }
+
+    window.addEventListener('message', (e) => {
+      const msg = e.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'dz_context_and_lobbies') {
+        if (msg.player) tcNet.localPlayer = msg.player;
+        tcNet.isConnected = !!msg.isConnected;
+        tcNet.onlineCount = msg.onlineCount || 1;
+        tcNet.lobbies = Array.isArray(msg.lobbies) ? msg.lobbies : [];
+        if (tcGetCurrentLobby()) tcRenderRoom();
+        tcRenderBrowser();
+      } else if (msg.type === 'dz_net_packet' && msg.payload) {
+        const pkt = msg.payload;
+        if (pkt.type === 'tc_join') {
+          const lobby = tcNet.lobbies.find(l => l.lobbyId === pkt.lobbyId && l.hostId === tcNet.localPlayer.id);
+          if (lobby) {
+            if (!Array.isArray(lobby.guests)) lobby.guests = tcGetGuests(lobby);
+            if (!lobby.guests.some(g => g.id === pkt.guestId) && lobby.guests.length < 2) {
+              lobby.guests.push({ id: pkt.guestId, name: pkt.guestName, color: pkt.guestColor });
+              tcNet.guestIds = lobby.guests.map(g => g.id);
+              tcPost({ type: 'dz_upsert_lobby', lobby, announce: false });
+              tcRenderRoom();
+            }
+          }
+        } else if (pkt.type === 'tc_leave') {
+          const lobby = tcNet.lobbies.find(l => l.lobbyId === pkt.lobbyId && l.hostId === tcNet.localPlayer.id);
+          if (lobby) {
+            lobby.guests = tcGetGuests(lobby).filter(g => g.id !== pkt.guestId);
+            tcNet.guestIds = lobby.guests.map(g => g.id);
+            tcPost({ type: 'dz_upsert_lobby', lobby, announce: false });
+            tcRenderRoom();
+          }
+        } else if (pkt.type === 'tc_start') {
+          tcNet.online = true;
+          tcNet.role = 'guest';
+          tcNet.localFaction = (pkt.assignments && pkt.assignments[tcNet.localPlayer.id]) || 'red';
+          state.mode = pkt.mode || '2p';
+          state.splitView = false;
+          loadLevel(pkt.levelIdx || 0);
+          if (pkt.snapshot) applySnapshot(pkt.snapshot);
+          document.getElementById('onlineModal').classList.add('hidden');
+          titleOverlay.classList.add('hidden');
+          hud.classList.remove('hidden');
+          hudMode.textContent = `Online (${tcNet.localFaction.toUpperCase()})`;
+          state.screen = 'playing';
+        } else if (pkt.type === 'tc_cmd' && tcNet.online && tcNet.role === 'host') {
+          executeCommand(pkt.cmd);
+        } else if (pkt.type === 'tc_snap' && tcNet.online && tcNet.role === 'guest') {
+          applySnapshot(pkt.snapshot);
+          updateDominanceBar();
+        }
+      }
+    });
+
+    // Active pointer drags (supports simultaneous multi-touch for 2P/3P!)
+    const activePointers = new Map();
+
+    // Command Bus instance
+    const networkAdapter = new LocalLoopbackAdapter();
+    networkAdapter.onCommand(executeCommand);
+
+    function sendGameCommand(cmd) {
+      if (tcNet.online && tcNet.role === 'guest' && tcNet.hostId) {
+        tcPost({
+          type: 'dz_send_to_peer',
+          targetId: tcNet.hostId,
+          payload: { type: 'tc_cmd', cmd: { ...cmd, tick: state.tick } }
+        });
+        return;
+      }
+      networkAdapter.sendCommand({
+        ...cmd,
+        tick: state.tick
+      });
+    }
+
+    function executeCommand(cmd) {
+      if (!cmd || !cmd.type) return;
+      if (cmd.type === 'CONNECT_ROAD') {
+        const from = state.towers[cmd.fromTowerId];
+        const to = state.towers[cmd.toTowerId];
+        if (!from || !to) return;
+        if (cmd.playerId && from.owner !== cmd.playerId) return;
+        connectLane(from, to);
+      } else if (cmd.type === 'CUT_ROAD') {
+        const before = state.lanes.length;
+        state.lanes = state.lanes.filter(l => {
+          if (l.fromId === cmd.fromTowerId && l.toId === cmd.toTowerId) {
+            if (cmd.playerId && l.owner !== cmd.playerId) return true;
+            const a = state.towers[l.fromId];
+            const b = state.towers[l.toId];
+            if (a && b) spawnParticles((a.x + b.x) / 2, (a.y + b.y) / 2, FACTIONS[l.owner].light, 6, 90);
+            return false;
+          }
+          return true;
+        });
+        if (state.lanes.length < before) Sound.cut();
+      } else if (cmd.type === 'SURGE_TOWER') {
+        const tower = state.towers[cmd.towerId];
+        if (!tower || tower.owner !== cmd.playerId) return;
+        surgeTower(tower);
+      }
+    }
+
+    function getSnapshot() {
+      return {
+        tick: state.tick,
+        levelIdx: state.levelIdx,
+        mode: state.mode,
+        towers: state.towers.map(t => ({ ...t })),
+        lanes: state.lanes.map(l => ({ ...l })),
+        units: state.units.map(u => ({ ...u }))
+      };
+    }
+
+    function applySnapshot(snap) {
+      if (!snap) return;
+      state.tick = snap.tick ?? state.tick;
+      state.levelIdx = snap.levelIdx ?? state.levelIdx;
+      state.mode = snap.mode ?? state.mode;
+      if (Array.isArray(snap.towers)) state.towers = snap.towers.map(t => ({ ...t }));
+      if (Array.isArray(snap.lanes)) state.lanes = snap.lanes.map(l => ({ ...l }));
+      if (Array.isArray(snap.units)) state.units = snap.units.map(u => ({ ...u }));
+    }
+
+    function surgeTower(tower) {
+      const outgoing = getOutgoingLanes(tower.id);
+      if (!outgoing.length || tower.count <= 3) return;
+      const sendTotal = Math.floor(tower.count * 0.5);
+      const perLane = Math.max(1, Math.floor(sendTotal / outgoing.length));
+      let sent = 0;
+
+      for (const lane of outgoing) {
+        const to = state.towers[lane.toId];
+        if (!to) continue;
+        const dx = to.x - tower.x;
+        const dy = to.y - tower.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const isFactory = tower.type === 'factory';
+        const burst = isFactory ? Math.max(1, Math.floor(perLane / 2)) : perLane;
+        for (let i = 0; i < burst; i++) {
+          if (tower.count <= (isFactory ? 2 : 1)) break;
+          tower.count -= isFactory ? 2 : 1;
+          sent++;
+          const spread = (Math.random() - 0.5) * 10;
+          const speed = (isFactory ? 84 : 132) + Math.random() * 14;
+          state.units.push({
+            id: Math.random(),
+            owner: tower.owner,
+            isTank: isFactory,
+            power: isFactory ? 3.5 : 1,
+            hp: isFactory ? 3.5 : 1,
+            x: tower.x + (dx / dist) * (getTowerRadius(tower) + 4) + spread,
+            y: tower.y + (dy / dist) * (getTowerRadius(tower) + 4) + spread,
+            fromId: tower.id,
+            toId: to.id,
+            vx: (dx / dist) * speed,
+            vy: (dy / dist) * speed,
+            angle: Math.atan2(dy, dx),
+            speed,
+            dustAcc: 0
+          });
+        }
+      }
+      if (sent > 0) {
+        tower.pulse = 0.85;
+        spawnShockwave(tower.x, tower.y, FACTIONS[tower.owner].light, 55);
+        spawnFloatText(tower.x, tower.y - 28, 'SURGE!', '#fde047');
+        Sound.connect();
+      }
+    }
+
+    // UI Elements
+    const hud = document.getElementById('hud');
+    const titleOverlay = document.getElementById('titleOverlay');
+    const endModal = document.getElementById('endModal');
+    const assetsModal = document.getElementById('assetsModal');
+    const hudLevel = document.getElementById('hudLevel');
+    const hudMode = document.getElementById('hudMode');
+    const btnSplitToggle = document.getElementById('btnSplitToggle');
+    const domBarDesktop = document.getElementById('domBarDesktop');
+    const domBarMobile = document.getElementById('domBarMobile');
+
+    /* =========================================================================
+       RESIZING & COORDINATE TRANSFORMS
+       ========================================================================= */
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Computes transform for a given viewport rect (full screen or split half)
+    function getViewportTransform(rx, ry, rw, rh, rotate180 = false) {
+      const padTop = 58;
+      const padSide = 16;
+      const padBot = 16;
+      const availW = Math.max(100, rw - padSide * 2);
+      const availH = Math.max(100, rh - padTop - padBot);
+      const scale = Math.min(availW / WORLD_W, availH / WORLD_H);
+      const cx = rx + rw / 2;
+      const cy = ry + padTop + availH / 2;
+      return { cx, cy, scale, rotate180, rx, ry, rw, rh };
+    }
+
+    function screenToWorld(sx, sy) {
+      if (state.mode === '2p' && state.splitView) {
+        const halfW = viewW / 2;
+        if (sx < halfW) {
+          const tf = getViewportTransform(0, 0, halfW, viewH, false);
+          return {
+            x: (sx - tf.cx) / tf.scale + WORLD_W / 2,
+            y: (sy - tf.cy) / tf.scale + WORLD_H / 2,
+            pane: 'left'
+          };
+        } else {
+          const tf = getViewportTransform(halfW, 0, halfW, viewH, true);
+          return {
+            x: -(sx - tf.cx) / tf.scale + WORLD_W / 2,
+            y: -(sy - tf.cy) / tf.scale + WORLD_H / 2,
+            pane: 'right'
+          };
+        }
+      } else {
+        const tf = getViewportTransform(0, 0, viewW, viewH, false);
+        return {
+          x: (sx - tf.cx) / tf.scale + WORLD_W / 2,
+          y: (sy - tf.cy) / tf.scale + WORLD_H / 2,
+          pane: 'full'
+        };
+      }
+    }
+
+    /* =========================================================================
+       TOWER HELPERS
+       ========================================================================= */
+    function getTowerLevel(tower) {
+      if (tower.count >= 35) return 3;
+      if (tower.count >= 15) return 2;
+      return 1;
+    }
+
+    function getMaxLanes(tower) {
+      return getTowerLevel(tower);
+    }
+
+    function getTowerRadius(tower) {
+      const base = tower.type === 'factory' ? 37 : tower.type === 'fort' ? 39 : 33;
+      const lv = getTowerLevel(tower);
+      return base + (lv - 1) * 3;
+    }
+
+    function getGenRate(tower) {
+      if (tower.owner === 'neutral') return 0;
+      const lv = getTowerLevel(tower);
+      let rate = 0.85 + (lv - 1) * 0.48;
+      if (tower.type === 'fort') rate *= 1.32;
+      if (tower.type === 'factory') rate *= 0.62; // Factories produce fewer units, but they are heavy TANKS
+      return rate;
+    }
+
+    function getOutgoingLanes(towerId) {
+      return state.lanes.filter(l => l.fromId === towerId);
+    }
+
+    function isHumanControlled(faction) {
+      if (faction === 'blue') return true;
+      if ((state.mode === '2p' || state.mode === '3p') && faction === 'red') return true;
+      if (state.mode === '3p' && faction === 'green') return true;
+      return false;
+    }
+
+    /* =========================================================================
+       LEVEL LOADING
+       ========================================================================= */
+    function loadLevel(idx) {
+      state.levelIdx = (idx + LEVELS.length) % LEVELS.length;
+      const lv = LEVELS[state.levelIdx];
+      state.towers = lv.towers.map((t, i) => ({
+        id: i,
+        x: t.x,
+        y: t.y,
+        owner: t.owner,
+        count: t.count,
+        type: t.type, // 'standard' | 'factory' | 'fort'
+        genAcc: 0,
+        pulse: 0,
+        hitFlash: 0
+      }));
+      // Ensure 3P mode always gives Player 3 (Green) a fair starting tower on 2-faction levels
+      if (state.mode === '3p' && !state.towers.some(t => t.owner === 'green')) {
+        const candidate = state.towers
+          .filter(t => t.owner === 'neutral')
+          .sort((a, b) => a.y - b.y)[0];
+        if (candidate) {
+          candidate.owner = 'green';
+          candidate.count = 15;
+        }
+      }
+      state.lanes = [];
+      state.units = [];
+      state.particles = [];
+      state.floatTexts = [];
+      state.shockwaves = [];
+      state.shakeTime = 0;
+      state.aiTimer = 0.6;
+      state.tick = 0;
+      activePointers.clear();
+
+      hudLevel.textContent = `Lv.${state.levelIdx + 1} ${lv.name}`;
+      hudMode.textContent = state.mode === '1p' ? '1P vs AI' : state.mode === '2p' ? '2P Local' : '3P Local';
+      btnSplitToggle.classList.toggle('hidden', state.mode !== '2p');
+      btnSplitToggle.textContent = state.splitView ? 'Split' : 'Shared';
+      updateDominanceBar();
+    }
+
+    /* =========================================================================
+       LANE CREATION & CUTTING
+       ========================================================================= */
+    function connectLane(fromTower, toTower) {
+      if (!fromTower || !toTower || fromTower.id === toTower.id) return false;
+      if (fromTower.owner === 'neutral') return false;
+
+      // Avoid duplicate lane
+      const exists = state.lanes.some(l => l.fromId === fromTower.id && l.toId === toTower.id);
+      if (exists) return false;
+
+      // Respect dynamic lane limit (Lv1=1, Lv2=2, Lv3=3)
+      const outgoing = getOutgoingLanes(fromTower.id);
+      if (outgoing.length >= getMaxLanes(fromTower)) {
+        // Replace oldest lane for smooth, frustration-free UX
+        const oldest = outgoing[0];
+        state.lanes = state.lanes.filter(l => l !== oldest);
+      }
+
+      // If opposite lane exists between same owner? Allow both (mutual reinforce)
+      state.lanes.push({
+        id: Math.random().toString(36).slice(2),
+        fromId: fromTower.id,
+        toId: toTower.id,
+        owner: fromTower.owner,
+        spawnAcc: 0.45
+      });
+
+      Sound.connect();
+      return true;
+    }
+
+    function segmentIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+      const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+        (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+      return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+             ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
+    }
+
+    function cutLanesCrossing(x1, y1, x2, y2, allowedOwners) {
+      const toCut = [];
+      for (const l of state.lanes) {
+        if (!allowedOwners.includes(l.owner)) continue;
+        const a = state.towers[l.fromId];
+        const b = state.towers[l.toId];
+        if (!a || !b) continue;
+        if (segmentIntersect(x1, y1, x2, y2, a.x, a.y, b.x, b.y)) {
+          toCut.push(l);
+        }
+      }
+      for (const l of toCut) {
+        sendGameCommand({
+          type: 'CUT_ROAD',
+          playerId: l.owner,
+          fromTowerId: l.fromId,
+          toTowerId: l.toId
+        });
+      }
+      return toCut.length > 0;
+    }
+
+    /* =========================================================================
+       EFFECTS: PARTICLES, SHOCKWAVES, FLOATING TEXT, SHAKE
+       ========================================================================= */
+    function spawnParticles(x, y, color, count = 10, speed = 130) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.75);
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.35 + Math.random() * 0.3,
+          maxLife: 0.65,
+          size: 2.5 + Math.random() * 3.5,
+          color
+        });
+      }
+    }
+
+    function spawnFloatText(x, y, text, color = '#fff') {
+      state.floatTexts.push({ x, y, text, color, life: 0.75, maxLife: 0.75 });
+    }
+
+    function spawnShockwave(x, y, color, maxR = 75) {
+      state.shockwaves.push({ x, y, color, r: 16, maxR, life: 0.45, maxLife: 0.45 });
+    }
+
+    function triggerShake(mag = 4, dur = 0.14) {
+      state.shakeMag = Math.max(state.shakeMag, mag);
+      state.shakeTime = Math.max(state.shakeTime, dur);
+    }
+
+    /* =========================================================================
+       SIMULATION UPDATE
+       ========================================================================= */
+    function update(dt) {
+      state.time += dt;
+      state.tick += 1;
+
+      if (state.shakeTime > 0) {
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        if (state.shakeTime === 0) state.shakeMag = 0;
+      }
+
+      // 1. Tower Generation
+      for (const t of state.towers) {
+        if (t.pulse > 0) t.pulse = Math.max(0, t.pulse - dt * 3);
+        if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt * 4);
+        if (t.owner === 'neutral') continue;
+
+        const maxCap = t.type === 'fort' ? 75 : 60;
+        if (t.count < maxCap) {
+          t.genAcc += getGenRate(t) * dt;
+          if (t.genAcc >= 1) {
+            const add = Math.floor(t.genAcc);
+            t.count = Math.min(maxCap, t.count + add);
+            t.genAcc -= add;
+          }
+        }
+      }
+
+      // 2. Lane Unit Spawning
+      for (let i = state.lanes.length - 1; i >= 0; i--) {
+        const lane = state.lanes[i];
+        const from = state.towers[lane.fromId];
+        const to = state.towers[lane.toId];
+        if (!from || !to || from.owner !== lane.owner) {
+          state.lanes.splice(i, 1);
+          continue;
+        }
+
+        const isFactory = from.type === 'factory';
+        const spawnInterval = isFactory ? 1.55 : Math.max(0.45, 0.92 - (getTowerLevel(from) - 1) * 0.14);
+        lane.spawnAcc += dt;
+
+        if (lane.spawnAcc >= spawnInterval && from.count > (isFactory ? 2 : 1)) {
+          lane.spawnAcc -= spawnInterval;
+          const cost = isFactory ? 2 : 1;
+          from.count = Math.max(0, from.count - cost);
+
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const speed = isFactory ? 78 : 118;
+          const power = isFactory ? 3.5 : 1;
+
+          state.units.push({
+            id: Math.random(),
+            owner: from.owner,
+            isTank: isFactory,
+            power,
+            hp: power,
+            x: from.x + (dx / dist) * (getTowerRadius(from) + 4),
+            y: from.y + (dy / dist) * (getTowerRadius(from) + 4),
+            fromId: from.id,
+            toId: to.id,
+            vx: (dx / dist) * speed,
+            vy: (dy / dist) * speed,
+            angle: Math.atan2(dy, dx),
+            speed,
+            dustAcc: 0
+          });
+        }
+      }
+
+      // 3. Unit Movement & Tower Arrival
+      for (let i = state.units.length - 1; i >= 0; i--) {
+        const u = state.units[i];
+        const to = state.towers[u.toId];
+        if (!to) { state.units.splice(i, 1); continue; }
+
+        u.x += u.vx * dt;
+        u.y += u.vy * dt;
+
+        if (u.isTank) {
+          u.dustAcc += dt;
+          if (u.dustAcc > 0.12) {
+            u.dustAcc = 0;
+            state.particles.push({
+              x: u.x - Math.cos(u.angle) * 10,
+              y: u.y - Math.sin(u.angle) * 10,
+              vx: (Math.random() - 0.5) * 15,
+              vy: (Math.random() - 0.5) * 15,
+              life: 0.28, maxLife: 0.28, size: 3.5, color: 'rgba(226,232,240,0.45)'
+            });
+          }
+        }
+
+        const dist = Math.hypot(to.x - u.x, to.y - u.y);
+        if (dist <= getTowerRadius(to) + (u.isTank ? 4 : 0)) {
+          handleUnitImpact(u, to);
+          state.units.splice(i, 1);
+        }
+      }
+
+      // 4. Opposing Unit Collisions on Lanes
+      for (let i = state.units.length - 1; i >= 0; i--) {
+        const a = state.units[i];
+        if (!a || a.hp <= 0) continue;
+        for (let j = i - 1; j >= 0; j--) {
+          const b = state.units[j];
+          if (!b || b.hp <= 0 || a.owner === b.owner) continue;
+          const hitDist = (a.isTank || b.isTank) ? 16 : 12;
+          if (Math.hypot(a.x - b.x, a.y - b.y) < hitDist) {
+            const minHp = Math.min(a.hp, b.hp);
+            a.hp -= minHp;
+            b.hp -= minHp;
+            spawnParticles((a.x + b.x) / 2, (a.y + b.y) / 2, '#fde047', 4, 75);
+            Sound.clash();
+          }
+        }
+      }
+      state.units = state.units.filter(u => u.hp > 0);
+
+      // 5. Particles, Float Texts, Shockwaves
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatTexts[i];
+        ft.y -= 36 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatTexts.splice(i, 1);
+      }
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.life -= dt;
+        sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+        if (sw.life <= 0) state.shockwaves.splice(i, 1);
+      }
+
+      // 6. AI Decisions
+      state.aiTimer -= dt;
+      if (state.aiTimer <= 0) {
+        const lv = LEVELS[state.levelIdx];
+        state.aiTimer = 0.85 / lv.aiSpeed;
+        runAI();
+      }
+
+      // 7. Win / Loss Check & Dominance Bar
+      updateDominanceBar();
+      checkWinCondition();
+    }
+
+    function handleUnitImpact(unit, tower) {
+      if (tower.owner === unit.owner) {
+        tower.count = Math.min(tower.type === 'fort' ? 75 : 60, tower.count + unit.power);
+        tower.pulse = 0.4;
+      } else {
+        tower.count -= unit.power;
+        tower.hitFlash = 1;
+        spawnParticles(unit.x, unit.y, FACTIONS[unit.owner].light, unit.isTank ? 8 : 3, 95);
+        if (tower.count <= 0) {
+          const prevOwner = tower.owner;
+          tower.owner = unit.owner;
+          tower.count = Math.max(2, Math.abs(Math.round(tower.count)));
+          tower.pulse = 1;
+          // Clear outgoing lanes of previous owner
+          state.lanes = state.lanes.filter(l => l.fromId !== tower.id);
+          spawnShockwave(tower.x, tower.y, FACTIONS[unit.owner].light, 85);
+          spawnParticles(tower.x, tower.y, FACTIONS[unit.owner].light, 18, 175);
+          spawnFloatText(tower.x, tower.y - 34, tower.type === 'factory' ? 'FACTORY CAPTURED!' : 'CAPTURED!', FACTIONS[unit.owner].light);
+          triggerShake(prevOwner === 'blue' || unit.owner === 'blue' ? 5 : 2.5, 0.16);
+          Sound.capture();
+        }
+      }
+    }
+
+    /* =========================================================================
+       SMART AI
+       ========================================================================= */
+    function runAI() {
+      const lv = LEVELS[state.levelIdx];
+      const aiFactions = lv.factions.filter(f => !isHumanControlled(f));
+
+      for (const faction of aiFactions) {
+        const myTowers = state.towers.filter(t => t.owner === faction);
+        if (!myTowers.length) continue;
+
+        for (const t of myTowers) {
+          const out = getOutgoingLanes(t.id);
+          const maxLanes = getMaxLanes(t);
+
+          // If tower is getting low while attacking a strong target, occasionally cut a lane
+          if (t.count < 5 && out.length > 0 && Math.random() < 0.35) {
+            state.lanes = state.lanes.filter(l => l !== out[0]);
+            continue;
+          }
+
+          if (out.length >= maxLanes) continue;
+          if (t.count < 8 && Math.random() > 0.25) continue;
+
+          // Score candidate targets
+          let best = null;
+          let bestScore = -Infinity;
+          for (const target of state.towers) {
+            if (target.id === t.id) continue;
+            if (out.some(l => l.toId === target.id)) continue;
+
+            const dist = Math.hypot(target.x - t.x, target.y - t.y);
+            let score = -dist * 0.18;
+
+            if (target.owner === 'neutral') {
+              score += 55 - target.count * 2.2;
+              if (target.type === 'factory') score += 38;
+              if (target.type === 'fort') score += 18;
+            } else if (target.owner !== faction) {
+              score += (t.count - target.count) * 2.4 + 28 * lv.aiAggression;
+              if (target.type === 'factory') score += 32;
+            } else {
+              // Reinforce ally tower if it's lower
+              if (target.count < t.count - 8) score += 20;
+              else score -= 40;
+            }
+
+            score += (Math.random() - 0.5) * 18;
+            if (score > bestScore) {
+              bestScore = score;
+              best = target;
+            }
+          }
+
+          if (best && bestScore > 5) {
+            sendGameCommand({
+              type: 'CONNECT_ROAD',
+              playerId: t.owner,
+              fromTowerId: t.id,
+              toTowerId: best.id
+            });
+          }
+        }
+      }
+    }
+
+    function updateDominanceBar() {
+      const counts = {};
+      let total = 0;
+      for (const t of state.towers) {
+        if (t.owner === 'neutral') continue;
+        const val = Math.max(1, t.count);
+        counts[t.owner] = (counts[t.owner] || 0) + val;
+        total += val;
+      }
+      if (total <= 0) return;
+
+      const html = Object.entries(counts)
+        .map(([f, val]) => `<div style="width:${(val / total) * 100}%;background:${FACTIONS[f].main};transition:width 0.2s;"></div>`)
+        .join('');
+      domBarDesktop.innerHTML = html;
+      domBarMobile.innerHTML = html;
+    }
+
+    function checkWinCondition() {
+      if (state.screen !== 'playing') return;
+      const aliveFactions = new Set();
+      for (const t of state.towers) {
+        if (t.owner !== 'neutral') aliveFactions.add(t.owner);
+      }
+      for (const u of state.units) {
+        if (u.owner !== 'neutral') aliveFactions.add(u.owner);
+      }
+
+      if (state.mode === '1p') {
+        const blueAlive = aliveFactions.has('blue');
+        if (blueAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Victory!', 'All enemy towers captured.');
+          Sound.victory();
+        } else if (!blueAlive) {
+          showEndModal(false, 'Defeat', 'Your towers were overrun.');
+          Sound.defeat();
+        }
+      } else if (state.mode === '2p') {
+        // 2P mode
+        const blueAlive = aliveFactions.has('blue');
+        const redAlive = aliveFactions.has('red');
+        if (blueAlive && !redAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Blue Wins!', 'Player 1 conquers the battlefield!');
+          Sound.victory();
+        } else if (redAlive && !blueAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Red Wins!', 'Player 2 conquers the battlefield!');
+          Sound.victory();
+        } else if (!blueAlive && !redAlive) {
+          showEndModal(false, 'AI Wins!', 'Both players were eliminated.');
+          Sound.defeat();
+        }
+      } else {
+        // 3P mode
+        const blueAlive = aliveFactions.has('blue');
+        const redAlive = aliveFactions.has('red');
+        const greenAlive = aliveFactions.has('green');
+        if (blueAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Blue Wins!', 'Player 1 conquers the battlefield!');
+          Sound.victory();
+        } else if (redAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Red Wins!', 'Player 2 conquers the battlefield!');
+          Sound.victory();
+        } else if (greenAlive && aliveFactions.size === 1) {
+          showEndModal(true, 'Green Wins!', 'Player 3 conquers the battlefield!');
+          Sound.victory();
+        } else if (!blueAlive && !redAlive && !greenAlive) {
+          showEndModal(false, 'AI Wins!', 'All 3 players were eliminated.');
+          Sound.defeat();
+        }
+      }
+    }
+
+    function showEndModal(isWin, title, subtitle) {
+      state.screen = 'ended';
+      endModal.classList.remove('hidden');
+      const badge = document.getElementById('endBadge');
+      badge.textContent = isWin ? 'VICTORY' : 'DEFEAT';
+      badge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 ${isWin ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}`;
+      document.getElementById('endTitle').textContent = title;
+      document.getElementById('endSubtitle').textContent = subtitle;
+      const btnPrimary = document.getElementById('btnEndPrimary');
+      if (isWin && state.levelIdx < LEVELS.length - 1) {
+        btnPrimary.textContent = 'Next Level';
+        btnPrimary.onclick = () => {
+          endModal.classList.add('hidden');
+          loadLevel(state.levelIdx + 1);
+          state.screen = 'playing';
+        };
+      } else {
+        btnPrimary.textContent = 'Play Again';
+        btnPrimary.onclick = () => {
+          endModal.classList.add('hidden');
+          loadLevel(state.levelIdx);
+          state.screen = 'playing';
+        };
+      }
+    }
+
+    /* =========================================================================
+       RENDERING
+       ========================================================================= */
+    function render() {
+      ctx.save();
+      // Background clear
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      if (state.mode === '2p' && state.splitView && state.screen !== 'title') {
+        const halfW = viewW / 2;
+        // Left Pane (Player 1 - Blue)
+        renderPane(0, 0, halfW, viewH, false, 'P1 BLUE', '#3b82f6');
+        // Right Pane (Player 2 - Red, rotated 180° for tabletop play)
+        renderPane(halfW, 0, halfW, viewH, true, 'P2 RED', '#ef4444');
+        // Divider line
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(halfW, 0);
+        ctx.lineTo(halfW, viewH);
+        ctx.stroke();
+      } else {
+        renderPane(0, 0, viewW, viewH, false, null, null);
+      }
+
+      ctx.restore();
+    }
+
+    function renderPane(rx, ry, rw, rh, rotate180, label, labelColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+
+      const tf = getViewportTransform(rx, ry, rw, rh, rotate180);
+
+      // Subtle arena background gradient
+      const bgGrad = ctx.createRadialGradient(tf.cx, tf.cy, 40, tf.cx, tf.cy, Math.max(rw, rh) * 0.72);
+      bgGrad.addColorStop(0, '#1e293b');
+      bgGrad.addColorStop(1, '#0b1220');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      ctx.translate(tf.cx, tf.cy);
+      if (state.shakeTime > 0) {
+        ctx.translate((Math.random() - 0.5) * state.shakeMag * 2, (Math.random() - 0.5) * state.shakeMag * 2);
+      }
+      if (rotate180) ctx.rotate(Math.PI);
+      ctx.scale(tf.scale, tf.scale);
+      ctx.translate(-WORLD_W / 2, -WORLD_H / 2);
+
+      // Optional background image asset or procedural tactical grid
+      if (LOADED_ASSETS.background) {
+        ctx.drawImage(LOADED_ASSETS.background, 0, 0, WORLD_W, WORLD_H);
+      } else {
+        drawTacticalBoard();
+      }
+
+      // Draw Shockwaves
+      for (const sw of state.shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.75;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Lanes (Roads)
+      for (const lane of state.lanes) drawLane(lane);
+
+      // Draw Active Drag Previews
+      for (const ptr of activePointers.values()) {
+        if (ptr.mode === 'drag' && ptr.fromTower) {
+          const f = FACTIONS[ptr.fromTower.owner];
+          ctx.save();
+          ctx.strokeStyle = f.light;
+          ctx.lineWidth = 6;
+          ctx.setLineDash([12, 10]);
+          ctx.lineDashOffset = -state.time * 55;
+          ctx.beginPath();
+          ctx.moveTo(ptr.fromTower.x, ptr.fromTower.y);
+          ctx.lineTo(ptr.wx, ptr.wy);
+          ctx.stroke();
+          ctx.restore();
+        } else if (ptr.mode === 'cut' && ptr.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ptr.trail[0].x, ptr.trail[0].y);
+          for (let i = 1; i < ptr.trail.length; i++) ctx.lineTo(ptr.trail[i].x, ptr.trail[i].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Draw Units
+      for (const u of state.units) drawUnit(u);
+
+      // Draw Towers
+      for (const t of state.towers) drawTower(t, rotate180);
+
+      // Draw Particles
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw Float Texts
+      for (const ft of state.floatTexts) {
+        ctx.save();
+        ctx.translate(ft.x, ft.y);
+        if (rotate180) ctx.rotate(Math.PI);
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = 'bold 14px Fredoka, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(ft.text, 1, 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, 0, 0);
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // Split-screen corner badge
+      if (label) {
+        ctx.save();
+        ctx.fillStyle = labelColor;
+        ctx.globalAlpha = 0.85;
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText(label, rx + 12, ry + rh - 12);
+        ctx.restore();
+      }
+    }
+
+    function drawTacticalBoard() {
+      // Soft rounded map plate
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 3;
+      roundRect(ctx, 18, 18, WORLD_W - 36, WORLD_H - 36, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 60; x < WORLD_W - 20; x += 50) {
+        ctx.beginPath(); ctx.moveTo(x, 22); ctx.lineTo(x, WORLD_H - 22); ctx.stroke();
+      }
+      for (let y = 60; y < WORLD_H - 20; y += 50) {
+        ctx.beginPath(); ctx.moveTo(22, y); ctx.lineTo(WORLD_W - 22, y); ctx.stroke();
+      }
+    }
+
+    function drawLane(lane) {
+      const from = state.towers[lane.fromId];
+      const to = state.towers[lane.toId];
+      if (!from || !to) return;
+      const f = FACTIONS[lane.owner];
+
+      // Shadow road base
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      // Colored lane body
+      ctx.strokeStyle = f.lane;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      // Animated directional energy dashes
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 14]);
+      ctx.lineDashOffset = -state.time * 52;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawUnit(u) {
+      const f = FACTIONS[u.owner];
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.rotate(u.angle);
+
+      if (u.isTank) {
+        if (LOADED_ASSETS.tank) {
+          ctx.drawImage(LOADED_ASSETS.tank, -16, -12, 32, 24);
+        } else {
+          // Ground shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          roundRect(ctx, -11, -7, 24, 18, 4); ctx.fill();
+          // Treads
+          ctx.fillStyle = '#0f172a';
+          roundRect(ctx, -12, -10, 22, 4, 2); ctx.fill();
+          roundRect(ctx, -12, 6, 22, 4, 2); ctx.fill();
+          // Hull
+          ctx.fillStyle = f.dark;
+          roundRect(ctx, -10, -7, 19, 14, 3); ctx.fill();
+          ctx.fillStyle = f.main;
+          roundRect(ctx, -8, -5.5, 15, 11, 2.5); ctx.fill();
+          // Turret + Barrel
+          ctx.fillStyle = f.light;
+          ctx.beginPath(); ctx.arc(-1, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e2e8f0';
+          roundRect(ctx, 1, -1.6, 13, 3.2, 1.5); ctx.fill();
+        }
+      } else {
+        if (LOADED_ASSETS.soldier) {
+          ctx.drawImage(LOADED_ASSETS.soldier, -8, -8, 16, 16);
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          ctx.beginPath(); ctx.arc(1, 2, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = f.main;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(0, 0, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawTower(t, rotate180) {
+      const f = FACTIONS[t.owner];
+      const lv = getTowerLevel(t);
+      const r = getTowerRadius(t) * (1 + t.pulse * 0.09);
+
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      // Soft drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(0, 8, r * 1.02, r * 0.92, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Upgrade / Level Ring Pips
+      if (t.owner !== 'neutral') {
+        const maxLanes = getMaxLanes(t);
+        const usedLanes = getOutgoingLanes(t.id).length;
+        for (let i = 0; i < maxLanes; i++) {
+          const ang = -Math.PI / 2 + (i - (maxLanes - 1) / 2) * 0.42;
+          const px = Math.cos(ang) * (r + 8);
+          const py = Math.sin(ang) * (r + 8);
+          ctx.fillStyle = i < usedLanes ? '#fde047' : 'rgba(255,255,255,0.45)';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
+
+      const customImg = LOADED_ASSETS[f.assetKey];
+      if (customImg) {
+        ctx.drawImage(customImg, -r, -r, r * 2, r * 2);
+      } else if (t.type === 'factory') {
+        // Tank Factory: Octagonal armored base
+        drawPolygon(ctx, 8, r, f.dark, '#0f172a', 3);
+        drawPolygon(ctx, 8, r * 0.78, t.hitFlash > 0 ? '#ffffff' : f.main, f.light, 2);
+        // Factory stripes
+        ctx.fillStyle = 'rgba(15,23,42,0.35)';
+        ctx.fillRect(-r * 0.45, -r * 0.25, r * 0.9, r * 0.5);
+        if (LOADED_ASSETS.factory) ctx.drawImage(LOADED_ASSETS.factory, -r * 0.65, -r * 0.65, r * 1.3, r * 1.3);
+      } else if (t.type === 'fort') {
+        // Fort/Bastion: Thick ringed citadel
+        ctx.fillStyle = f.dark;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : f.main;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
+        if (LOADED_ASSETS.fort) ctx.drawImage(LOADED_ASSETS.fort, -r * 0.65, -r * 0.65, r * 1.3, r * 1.3);
+      } else {
+        // Standard Tower: Glossy colored dome
+        ctx.fillStyle = f.dark;
+        ctx.beginPath(); ctx.arc(0, 2, r, 0, Math.PI * 2); ctx.fill();
+
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, t.hitFlash > 0 ? '#ffffff' : f.light);
+        grad.addColorStop(1, t.hitFlash > 0 ? '#ffffff' : f.main);
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = lv === 3 ? 3.5 : 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Garrison Count Number
+      ctx.save();
+      if (rotate180) ctx.rotate(Math.PI);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `800 ${t.type === 'factory' ? 19 : 21}px Fredoka, Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(Math.ceil(t.count), 1, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(Math.ceil(t.count), 0, 0);
+
+      // Tiny type tag underneath
+      if (t.type === 'factory') {
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('TANK', 0, r - 8);
+      } else if (t.type === 'fort') {
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText('FORT', 0, r - 8);
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawPolygon(ctx, sides, r, fill, stroke, lw) {
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * Math.PI * 2 - Math.PI / 8;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    /* =========================================================================
+       INPUT HANDLING (MULTI-TOUCH & MOUSE)
+       ========================================================================= */
+    function getTowerAt(wx, wy, extra = 10) {
+      for (let i = state.towers.length - 1; i >= 0; i--) {
+        const t = state.towers[i];
+        if (Math.hypot(wx - t.x, wy - t.y) <= getTowerRadius(t) + extra) return t;
+      }
+      return null;
+    }
+
+    function getAllowedOwnersForPane(pane) {
+      if (tcNet.online) return [tcNet.localFaction];
+      if (state.mode === '1p') return ['blue'];
+      if (state.mode === '3p') return ['blue', 'red', 'green'];
+      if (state.splitView) return pane === 'left' ? ['blue'] : ['red'];
+      return ['blue', 'red'];
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      Sound.unlock();
+      if (state.screen !== 'playing') return;
+      canvas.setPointerCapture(e.pointerId);
+
+      const pos = screenToWorld(e.clientX, e.clientY);
+      const allowed = getAllowedOwnersForPane(pos.pane);
+      const t = getTowerAt(pos.x, pos.y);
+
+      if (e.button === 2 && t && allowed.includes(t.owner)) {
+        // Right-click disconnects outgoing lanes from this tower
+        for (const l of getOutgoingLanes(t.id)) {
+          sendGameCommand({ type: 'CUT_ROAD', playerId: t.owner, fromTowerId: l.fromId, toTowerId: l.toId });
+        }
+        return;
+      }
+
+      if (t && allowed.includes(t.owner)) {
+        // Double-tap / double-click triggers SURGE_TOWER
+        const now = performance.now();
+        if (state.lastTap.towerId === t.id && now - state.lastTap.time < 320) {
+          sendGameCommand({ type: 'SURGE_TOWER', playerId: t.owner, towerId: t.id });
+          state.lastTap.towerId = -1;
+          return;
+        }
+        state.lastTap = { towerId: t.id, time: now };
+
+        activePointers.set(e.pointerId, {
+          mode: 'drag',
+          fromTower: t,
+          wx: pos.x,
+          wy: pos.y,
+          allowed
+        });
+      } else {
+        activePointers.set(e.pointerId, {
+          mode: 'cut',
+          wx: pos.x,
+          wy: pos.y,
+          trail: [{ x: pos.x, y: pos.y }],
+          allowed
+        });
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const ptr = activePointers.get(e.pointerId);
+      if (!ptr) return;
+      const pos = screenToWorld(e.clientX, e.clientY);
+
+      if (ptr.mode === 'cut') {
+        cutLanesCrossing(ptr.wx, ptr.wy, pos.x, pos.y, ptr.allowed);
+        ptr.trail.push({ x: pos.x, y: pos.y });
+        if (ptr.trail.length > 10) ptr.trail.shift();
+      }
+      ptr.wx = pos.x;
+      ptr.wy = pos.y;
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      const ptr = activePointers.get(e.pointerId);
+      if (!ptr) return;
+      const pos = screenToWorld(e.clientX, e.clientY);
+
+      if (ptr.mode === 'drag' && ptr.fromTower) {
+        const target = getTowerAt(pos.x, pos.y, 16);
+        if (target && target.id !== ptr.fromTower.id) {
+          sendGameCommand({
+            type: 'CONNECT_ROAD',
+            playerId: ptr.fromTower.owner,
+            fromTowerId: ptr.fromTower.id,
+            toTowerId: target.id
+          });
+        }
+      }
+      activePointers.delete(e.pointerId);
+    });
+
+    canvas.addEventListener('pointercancel', (e) => activePointers.delete(e.pointerId));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    /* =========================================================================
+       UI WIRING
+       ========================================================================= */
+    function buildLevelGrid() {
+      const grid = document.getElementById('levelGrid');
+      grid.innerHTML = '';
+      LEVELS.forEach((lv, i) => {
+        const btn = document.createElement('button');
+        btn.className = `btn-gloss py-2 rounded-xl text-xs font-bold border ${i === state.levelIdx ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-200 border-white/10'}`;
+        btn.textContent = `Lv ${i + 1}`;
+        btn.title = lv.name;
+        btn.onclick = () => {
+          state.levelIdx = i;
+          buildLevelGrid();
+          loadLevel(i);
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    document.getElementById('mode1P').onclick = () => {
+      state.mode = '1p';
+      document.getElementById('mode1P').className = 'btn-gloss p-3 rounded-2xl border-2 border-sky-400 bg-sky-500/25 text-left transition';
+      document.getElementById('mode2P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('mode3P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('twoPlayerOptions').classList.add('hidden');
+      document.getElementById('threePlayerOptions').classList.add('hidden');
+    };
+
+    document.getElementById('mode2P').onclick = () => {
+      state.mode = '2p';
+      document.getElementById('mode2P').className = 'btn-gloss p-3 rounded-2xl border-2 border-rose-400 bg-rose-500/25 text-left transition';
+      document.getElementById('mode1P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('mode3P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('twoPlayerOptions').classList.remove('hidden');
+      document.getElementById('threePlayerOptions').classList.add('hidden');
+    };
+
+    document.getElementById('mode3P').onclick = () => {
+      state.mode = '3p';
+      state.splitView = false;
+      document.getElementById('mode3P').className = 'btn-gloss p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/25 text-left transition';
+      document.getElementById('mode1P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('mode2P').className = 'btn-gloss p-3 rounded-2xl border-2 border-white/15 bg-slate-800/70 text-left transition';
+      document.getElementById('twoPlayerOptions').classList.add('hidden');
+      document.getElementById('threePlayerOptions').classList.remove('hidden');
+    };
+
+    document.getElementById('viewShared').onclick = () => {
+      state.splitView = false;
+      document.getElementById('viewShared').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-400/40';
+      document.getElementById('viewSplit').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-white/10';
+    };
+
+    document.getElementById('viewSplit').onclick = () => {
+      state.splitView = true;
+      document.getElementById('viewSplit').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-400/40';
+      document.getElementById('viewShared').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-white/10';
+    };
+
+    document.getElementById('btnPlay').onclick = () => {
+      Sound.unlock();
+      titleOverlay.classList.add('hidden');
+      hud.classList.remove('hidden');
+      loadLevel(state.levelIdx);
+      state.screen = 'playing';
+    };
+
+    document.getElementById('btnMenu').onclick = () => {
+      state.screen = 'title';
+      hud.classList.add('hidden');
+      endModal.classList.add('hidden');
+      titleOverlay.classList.remove('hidden');
+      buildLevelGrid();
+    };
+
+    document.getElementById('btnEndMenu').onclick = document.getElementById('btnMenu').onclick;
+    document.getElementById('btnEndRetry').onclick = () => {
+      endModal.classList.add('hidden');
+      loadLevel(state.levelIdx);
+      state.screen = 'playing';
+    };
+    document.getElementById('btnRestart').onclick = () => {
+      loadLevel(state.levelIdx);
+      state.screen = 'playing';
+    };
+    document.getElementById('btnPause').onclick = () => {
+      if (state.screen === 'playing') state.screen = 'paused';
+      else if (state.screen === 'paused') state.screen = 'playing';
+    };
+    document.getElementById('btnSplitToggle').onclick = () => {
+      state.splitView = !state.splitView;
+      btnSplitToggle.textContent = state.splitView ? 'Split' : 'Shared';
+    };
+    document.getElementById('btnSound').onclick = () => {
+      Sound.muted = !Sound.muted;
+      document.getElementById('iconSoundOn').classList.toggle('hidden', Sound.muted);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', !Sound.muted);
+    };
+    document.getElementById('btnAssetsInfo').onclick = () => assetsModal.classList.remove('hidden');
+    document.getElementById('btnCloseAssets').onclick = () => assetsModal.classList.add('hidden');
+    document.getElementById('btnCloseAssetsBottom').onclick = () => assetsModal.classList.add('hidden');
+
+    /* =========================================================================
+       MAIN LOOP
+       ========================================================================= */
+    function loop(now) {
+      if (!state.lastTime) state.lastTime = now;
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      if (state.screen === 'playing') {
+        if (!tcNet.online || tcNet.role === 'host') {
+          update(dt);
+          if (tcNet.online && tcNet.role === 'host' && tcNet.guestIds.length > 0 && now - tcNet.lastSnapAt >= 65) {
+            tcNet.lastSnapAt = now;
+            const snap = getSnapshot();
+            for (const gid of tcNet.guestIds) {
+              tcPost({ type: 'dz_send_to_peer', targetId: gid, payload: { type: 'tc_snap', snapshot: snap } });
+            }
+          }
+        }
+      }
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('btnOnline').onclick = () => {
+      Sound.unlock();
+      document.getElementById('onlineModal').classList.remove('hidden');
+      document.getElementById('tcViewRoom').classList.add('hidden');
+      document.getElementById('tcViewBrowser').classList.remove('hidden');
+      tcRenderBrowser();
+    };
+    document.getElementById('btnTcBack').onclick = () => {
+      document.getElementById('onlineModal').classList.add('hidden');
+    };
+    document.getElementById('btnTcCreate').onclick = tcCreateLobby;
+    document.getElementById('btnTcLeave').onclick = tcLeaveLobby;
+    document.getElementById('btnTcStart').onclick = tcStartOnlineMatch;
+
+    window.onload = () => {
+      buildLevelGrid();
+      loadLevel(0);
+      tcPost({ type: 'dz_iframe_ready' });
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
